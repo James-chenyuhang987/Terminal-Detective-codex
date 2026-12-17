@@ -5,8 +5,8 @@ import './progressiveInvestigationGuide.css';
 
 const LESSONS = {
   move: {
-    zh: ['走近一处调查点', 'WASD / 方向键移动，按住 R 疾跑；触屏可用方向按钮。实际移动后再学习观察。'],
-    en: ['Approach an investigation point', 'Move with WASD or arrows; hold R to sprint. Touch direction buttons work too. Observation comes after your first movement.'],
+    zh: ['走近一处调查点', 'WASD 或方向键移动。按住 R，或双击同一 WASD 键并按住即可疾跑。触屏可用方向按钮。移动后再学习观察。'],
+    en: ['Approach an investigation point', 'Move with WASD, arrows or touch controls. Hold R or double-tap and hold a WASD key to sprint. Move first to learn observation.'],
   },
   observe: {
     zh: ['先观察，再决定核验', '靠近物件按 E，或在现场调查中选择物件。阅读观察、放大和旋转均免费。'],

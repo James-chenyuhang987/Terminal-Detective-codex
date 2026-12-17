@@ -87,6 +87,7 @@ See `docs/theater-assets.md` in the asset contribution for Blender sources, expo
 
 ## Input, accessibility and layout
 
+- To sprint, hold **R** while moving or tap the same **W**, **A**, **S** or **D** key twice within 300 ms and hold the second press. Release the sprint key to return to the selected pace. **C** toggles survey walk.
 - Use **WASD or arrow keys** to move and **E** to interact with a nearby labelled target. When the scene is ready, and after dialogue/panel closure or Home/mode return, exploration automatically regains keyboard focus; no extra scene click is needed. Focus handoff waits one frame for closing-panel cleanup and never overrides active text editing, a visible modal, an unavailable/hidden scene or an unfocused document. If readiness arrives while the document is in the background, the one-time handoff waits for foreground return; later window-focus changes do not steal focus back from manually selected controls.
 - **Pointer/touch drag** orbits the camera without mandatory pointer lock.
 - A labelled **Interact** button and four-direction **touch pad** provide explicit controls. After returning from an unfocused tab/window, a fresh direction press (touch or Space/Enter on a focused direction button) reactivates movement without another scene tap. Returning window focus alone never resumes a previously held direction. Contacts and route/tool panels are alternatives to finding targets spatially.

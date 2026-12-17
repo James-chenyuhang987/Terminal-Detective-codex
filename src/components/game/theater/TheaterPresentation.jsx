@@ -204,10 +204,12 @@ export default function TheaterPresentation({ caseData, gameState, team, active,
 
     {!panel && !dialoguePanel && !reportPanel && !failed && <div className="td-theater-exploration-hud">
       <p>{movementPaused ? (zh ? '现场移动已暂停' : 'Movement paused') : <>
-        <kbd>WASD / ↑↓←→</kbd>{zh ? '移动' : 'Move'} <kbd>R</kbd>{zh ? '按住疾跑' : 'Hold to sprint'} <span>{zh ? '拖动调整视角' : 'Drag to orbit'}</span>
+        <span><kbd>WASD / ↑↓←→</kbd> {zh ? '移动' : 'Move'}</span>
+        <span>{zh ? '拖动调整视角' : 'Drag to orbit'}</span>
+        <span>{zh ? <>按住 <kbd>R</kbd> 或双击并按住 W/A/S/D 疾跑</> : <>Hold <kbd>R</kbd> or double-tap and hold a WASD key to sprint</>}</span>
       </>}</p>
       <button type="button" className="td-theater-survey-toggle" aria-pressed={surveyWalk} disabled={movementPaused || !ready}
-        title={zh ? '缓步查看现场；按住 R 暂时疾跑，松开后恢复所选步态' : 'Walk slowly to survey the scene; holding R temporarily overrides the selected pace'}
+        title={zh ? '按住 R 或双击同一 WASD 键并按住即可疾跑，松开后恢复所选步态' : 'Hold R or double-tap and hold a WASD key to sprint. Release to resume your selected pace.'}
         onClick={() => controlsRef.current.toggleSurveyWalk?.()}>{zh ? `C · 勘查步：${surveyWalk ? '已开启' : '已关闭'}` : `C · Survey walk: ${surveyWalk ? 'on' : 'off'}`}</button>
       <button type="button" className="td-theater-interact" disabled={!nearby || movementPaused || !ready} data-locked={Boolean(nearby)}
         onClick={() => interact(nearby)}>

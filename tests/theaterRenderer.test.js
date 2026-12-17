@@ -285,6 +285,108 @@ test('viewport input treats R as a held sprint key and clears it on release, blu
   h.cleanup?.();
 });
 
+test('double-tapping any WASD key sprints on the second press and consumes the pair on release', () => {
+  for (const [code, direction] of Object.entries({ KeyW: 'forward', KeyA: 'left', KeyS: 'backward', KeyD: 'right' })) {
+    const h = inputHarness();
+    const keys = h.input.current.keys;
+    h.fire('keydown', { code, timeStamp: 0 });
+    assert.equal(keys[direction], true, 'the first tap moves immediately');
+    h.fire('keydown', { code, timeStamp: 50, repeat: true });
+    h.fire('keydown', { code, timeStamp: 80 });
+    assert.equal(keys.sprint, false, 'a release is required between presses');
+    h.fire('keyup', { code, timeStamp: 110 });
+    h.fire('keydown', { code, timeStamp: 300 });
+    assert.equal(keys.sprint, true, code);
+    h.fire('keydown', { code, timeStamp: 800, repeat: true });
+    assert.equal(keys.sprint, true, 'holding the second press continues sprinting');
+    h.fire('keyup', { code, timeStamp: 820 });
+    assert.equal(keys[direction], false);
+    assert.equal(keys.sprint, false);
+    h.fire('keydown', { code, timeStamp: 850 });
+    assert.equal(keys.sprint, false, 'the previous sprint press cannot start another pair');
+    h.cleanup();
+  }
+});
+
+test('slow taps, other directions, arrow keys and focus changes cannot complete a sprint gesture', () => {
+  const h = inputHarness();
+  const tap = (code, timeStamp, extra = {}) => {
+    h.fire('keydown', { code, timeStamp, ...extra });
+    assert.equal(h.input.current.keys.sprint, false, code + ' at ' + timeStamp);
+    h.fire('keyup', { code, timeStamp: timeStamp + 20 });
+  };
+  tap('KeyW', 0);
+  tap('KeyW', 301);
+  tap('KeyA', 360);
+  tap('KeyW', 410);
+  tap('ArrowUp', 470);
+  tap('ArrowUp', 510);
+  tap('KeyW', 570);
+  h.windowBlur();
+  tap('KeyW', 610);
+  h.input.current.clear();
+  tap('KeyW', 645);
+  tap('KeyD', 700, { ctrlKey: true });
+  tap('KeyD', 780);
+  h.fire('keydown', { code: 'KeyD', timeStamp: 850 });
+  assert.equal(h.input.current.keys.sprint, true);
+  h.windowBlur();
+  assert.equal(h.input.current.keys.sprint, false);
+  tap('KeyD', 910);
+  h.cleanup();
+});
+
+test('held sprint sources release independently and arrow aliases keep their direction', () => {
+  const h = inputHarness();
+  const keys = h.input.current.keys;
+  const doubleTap = (code, timeStamp) => {
+    h.fire('keydown', { code, timeStamp });
+    h.fire('keyup', { code, timeStamp: timeStamp + 30 });
+    h.fire('keydown', { code, timeStamp: timeStamp + 100 });
+  };
+  doubleTap('KeyW', 100);
+  h.fire('keydown', { code: 'KeyR', timeStamp: 220 });
+  h.fire('keyup', { code: 'KeyR' });
+  assert.equal(keys.sprint, true);
+  doubleTap('KeyD', 300);
+  h.fire('keydown', { code: 'ArrowUp', timeStamp: 420 });
+  h.fire('keyup', { code: 'KeyW' });
+  assert.ok(keys.forward && keys.right && keys.sprint);
+  h.fire('keydown', { code: 'KeyR', timeStamp: 500 });
+  h.fire('keyup', { code: 'KeyD' });
+  assert.ok(keys.forward && !keys.right && keys.sprint);
+  h.fire('keyup', { code: 'KeyR' });
+  assert.equal(keys.sprint, false);
+  h.cleanup();
+});
+
+test('the second W press overrides survey pace in the field and releasing it restores survey walk', () => {
+  const keyboard = inputHarness();
+  const field = harness();
+  field.input.current.keys = keyboard.input.current.keys;
+  field.controlsRef.current.surveyWalk = true;
+  keyboard.fire('keydown', { code: 'KeyW', timeStamp: 0 });
+  field.frame(1 / 60);
+  assert.equal(field.state.surveyWalk, true);
+  keyboard.fire('keyup', { code: 'KeyW', timeStamp: 60 });
+  field.frame(1 / 60);
+  keyboard.fire('keydown', { code: 'KeyW', timeStamp: 150 });
+  for (let i = 0; i < 40; i++) field.frame(1 / 60);
+  assert.ok(field.state.sprinting && !field.state.surveyWalk);
+  assert.ok(field.state.speed > world.SPRINT_SPEED * .98);
+  keyboard.fire('keydown', { code: 'KeyD', timeStamp: 850 });
+  keyboard.fire('keyup', { code: 'KeyW', timeStamp: 870 });
+  for (let i = 0; i < 40; i++) field.frame(1 / 60);
+  assert.ok(field.state.surveyWalk && !field.state.sprinting);
+  assert.ok(Math.abs(field.state.speed - world.SURVEY_WALK_SPEED) < .01);
+  keyboard.fire('keyup', { code: 'KeyD' });
+  const position = [...field.state.position];
+  field.frame(1 / 60);
+  assert.deepEqual(field.state.position, position);
+  keyboard.cleanup();
+  field.cleanup();
+});
+
 test('World keeps a stationary camera stable and freezes its pose while suspended', () => {
   const h = harness();
   for (let frame = 0; frame < 100; frame++) h.frame(1 / 60);

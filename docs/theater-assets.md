@@ -444,8 +444,8 @@ interaction button disabled. A deferred-effect regression reproduces that order.
 ### Animation contract
 
 In the field, C or the Survey walk button switches the detective to a
-0.82 m/s inspection pace. Ordinary walking uses 1.4 m/s. Holding R selects
-2.4 m/s. At steady speed on a straight path the three complete stride lengths
+0.82 m/s inspection pace. Ordinary walking uses 1.4 m/s. Hold R or double-tap
+and hold a WASD key to sprint at 2.4 m/s. At steady speed on a straight path the three complete stride lengths
 are 0.954 m, 1.27 m and 1.60 m. Changing speed preserves the active stance
 and retargets the free foot. Walking can briefly draw the detective's eyes
 toward a nearby object or person. Survey mode reduces arm swing and lets

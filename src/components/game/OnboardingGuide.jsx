@@ -74,8 +74,8 @@ const STEPS = [
 
 const FIELD_STEPS = [
   { icon: 'map', target: '[data-onboarding-target="field-objective"]', label: 'EXPLORE',
-    zh: { t: '走进现场，免费观察', d: 'WASD / 方向键移动，按住 R 疾跑，靠近物件或人物按 E 交互；触屏也有方向按钮。当前目标会随已发现事实更新。', hint: '打开现场调查台也可选择物件。观察、放大、旋转和往返探索不消耗 AP。' },
-    en: { t: 'EXPLORE AND OBSERVE', d: 'Move with WASD or arrows, hold R to sprint, and press E near an object or contact. Touch direction buttons are also available. Your objective follows discovered facts.', hint: 'The investigation desk also lists objects. Observation, zoom, rotation and return travel are free.' } },
+    zh: { t: '走进现场，免费观察', d: '用 WASD、方向键或触屏按钮移动。按住 R，或双击同一 WASD 键并按住即可疾跑。靠近物件或人物按 E 交互。当前目标会随已发现事实更新。', hint: '打开现场调查台也可选择物件。观察、放大、旋转和往返探索不消耗 AP。' },
+    en: { t: 'EXPLORE AND OBSERVE', d: 'Move with WASD, arrows or touch controls. Hold R or double-tap and hold a WASD key to sprint. Press E near an object or contact. Your objective follows discovered facts.', hint: 'The investigation desk also lists objects. Observation, zoom, rotation and return travel are free.' } },
   { icon: 'search', target: '[data-onboarding-target="field-inspect"]', label: 'VERIFY',
     zh: { t: '选择首次核验', d: '先读物件观察，再选择探员和核验方式。确认前核对 AP、体力和风险；正确方式稳定保全关键证据，已完成核验可免费复查。' },
     en: { t: 'CHOOSE AN INSPECTION', d: 'Read the observation, select an agent and choose a method. Review AP, stamina and risk before confirming. Correct methods secure core evidence; completed checks are free to review.' } },

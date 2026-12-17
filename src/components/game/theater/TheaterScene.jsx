@@ -130,8 +130,13 @@ function useViewportInput(viewportRef, controlsRef, live, input, interact) {
     if (!viewport) return undefined;
     let dragging = null;
     const pressed = new Set();
+    const sprintKeys = new Set();
+    const doubleTapMs = 300;
+    let lastTap = null;
     const clear = () => {
       pressed.clear();
+      sprintKeys.clear();
+      lastTap = null;
       Object.assign(input.current.keys, EMPTY_CONTROLS);
       input.current.orbitX = 0;
       input.current.orbitY = 0;
@@ -181,34 +186,34 @@ function useViewportInput(viewportRef, controlsRef, live, input, interact) {
         if (event.repeat || !activate()) return;
         input.current.focused = true;
       }
-      if (direction) {
-        event.preventDefault();
-        if (!event.repeat) { pressed.add(event.code); input.current.keys[direction] = true; }
+      event.preventDefault();
+      if (event.repeat || pressed.has(event.code)) return;
+      if (direction || sprint) {
+        pressed.add(event.code);
+        if (direction) input.current.keys[direction] = true;
+
+        // Count fresh presses of the same physical key. Consume a pair so
+        // the next single tap can immediately return to walking.
+        const time = event.timeStamp ?? performance.now();
+        const doubleTap = lastTap?.code === event.code && time >= lastTap.time && time - lastTap.time <= doubleTapMs;
+        lastTap = !doubleTap && /^Key[WASD]$/.test(event.code) ? { code: event.code, time } : null;
+        if (sprint || doubleTap) sprintKeys.add(event.code);
+        input.current.keys.sprint = sprintKeys.size > 0;
         input.current.invalidate?.();
-      } else if (sprint) {
-        event.preventDefault();
-        // R is a hold action. Repeated keydown events must not toggle it or
-        // change its state after the initial press.
-        if (!event.repeat) input.current.keys.sprint = true;
-        input.current.invalidate?.();
-      } else if (survey) {
-        event.preventDefault();
-        if (!event.repeat) toggleSurveyWalk();
-      } else if (event.code === 'KeyE') {
-        event.preventDefault(); if (!event.repeat) interact();
+      } else {
+        lastTap = null;
+        if (survey) toggleSurveyWalk();
+        else interact();
       }
     };
     const keyup = event => {
       const direction = KEY_DIRECTIONS[event.code];
-      if (event.code === 'KeyR') {
-        input.current.keys.sprint = false;
-        input.current.invalidate?.();
-        if (isViewportKeyTarget(event.target, viewport)) event.preventDefault();
-        return;
-      }
-      if (!direction) return;
+      if (!direction && event.code !== 'KeyR') return;
       pressed.delete(event.code);
-      input.current.keys[direction] = [...pressed].some(code => KEY_DIRECTIONS[code] === direction);
+      if (direction) input.current.keys[direction] = [...pressed].some(code => KEY_DIRECTIONS[code] === direction);
+      // A held R and a double-tapped direction can overlap during a turn.
+      sprintKeys.delete(event.code);
+      input.current.keys.sprint = sprintKeys.size > 0;
       input.current.invalidate?.();
       if (isViewportKeyTarget(event.target, viewport)) event.preventDefault();
     };
@@ -820,7 +825,7 @@ export default function TheaterScene({ caseData, zoneId, investigation = null, s
   useExplorationFocus(viewport, readyRoom === roomKey && !paused && !suspended);
 
   // Fiber always mounts native canvas fallback content, including on working WebGL devices.
-  return <div ref={viewport} data-theater-dpr={settings.dpr} data-theater-shadows={String(settings.shadows)} tabIndex={0} role="group" aria-label={zh ? '3D 侦探现场：WASD 或方向键移动，C 切换勘查步，按住 R 暂时疾跑，拖动视角，E 交互；关闭面板后可直接继续移动' : '3D detective scene: WASD or arrows to move, C toggles survey walk, hold R to sprint temporarily, drag to orbit, E to interact; movement is ready after closing panels'} style={{ position: 'relative', width: '100%', height: '100%', minHeight: 320, touchAction: 'none', outlineOffset: -3 }}>
+  return <div ref={viewport} data-theater-dpr={settings.dpr} data-theater-shadows={String(settings.shadows)} tabIndex={0} role="group" aria-label={zh ? '3D 侦探现场。WASD 或方向键移动，C 切换勘查步。按住 R 或双击同一个 WASD 键并按住即可疾跑。拖动调整视角，E 交互。关闭面板后可直接继续移动。' : '3D detective scene. Move with WASD or arrows. C toggles survey walk. To sprint, hold R or double-tap a WASD key and hold the second press. Drag to orbit. E interacts. Movement resumes after closing panels.'} style={{ position: 'relative', width: '100%', height: '100%', minHeight: 320, touchAction: 'none', outlineOffset: -3 }}>
     {manifest && <Canvas frameloop="demand" dpr={[1, settings.dpr]} shadows={settings.shadows} gl={{ antialias: settings.antialias, alpha: false, powerPreference: 'low-power' }} camera={{ position: [0, 3.2, 6], fov: 52, near: 0.06, far: 70 }} aria-label={zh ? '以第三人称探索案件现场' : 'Explore the case scene in third person'} fallback={<p>{zh ? '三维案件现场画面。可使用现场调查台核验物件，或切换文字模式探索。' : '3D case scene. Use the field desk to verify objects, or explore in text mode.'}</p>}>
       <RendererLifecycle live={live} input={input} suspended={suspended} />
       <AdaptiveQuality sampler={sampler} live={live} input={input} viewport={viewport} onTierChange={setAutoTier} />
