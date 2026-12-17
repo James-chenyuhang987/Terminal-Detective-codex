@@ -4,12 +4,14 @@ import { readFileSync } from 'node:fs';
 import { AnimationMixer, Box3, Ray, Triangle, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { createAvatarAnimation, updateAvatarAnimation } from '../src/game/theaterMotion.js';
+import { createAvatarAnimation, stepLocomotion, updateAvatarAnimation } from '../src/game/theaterMotion.js';
+import { createSecondaryMotion, resetSecondaryMotion, updateSecondaryMotion } from '../src/game/theaterSecondaryMotion.js';
 
 const bytes = readFileSync(new URL('../public/assets/theater/detective.glb', import.meta.url));
 const detective = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), '');
 const positionKey = point => point.toArray().map(value => value.toFixed(5)).join(',');
-const isArm = name => /^(UpperArm|Elbow|Forearm|Hand)[LR]$/.test(name);
+const isArm = name => /^(UpperArm|Elbow|Forearm|Hand|Fingers)[LR]$/.test(name);
+const isTorso = name => /^(Spine|Chest|Clavicle\.?[LR])$/.test(name);
 
 function posedVertex({ mesh, index }) {
   const point = new Vector3().fromBufferAttribute(mesh.geometry.attributes.position, index);
@@ -32,7 +34,7 @@ function armClearance(model) {
     const armIndices = new Map();
     for (let index = 0; index < position.count; index++) {
       // The sleeve cap is sewn into the torso. Test the freely moving arm
-      // below that attachment, including the entire glove and cuff.
+      // below that attachment, including the entire hand and cuff.
       if (!influences[index].some(isArm) || rest[index].y >= 1.28) continue;
       armIndices.set(index, arms.length);
       arms.push({ mesh, index });
@@ -54,8 +56,8 @@ function armClearance(model) {
         neighbors.get(key).push(index);
       }
     });
-    // Weld positions across hard-normal seams so the notebook, coat, legs,
-    // lapels and every lens piece are independent physical surfaces.
+    // Weld positions across hard-normal seams so the satchel, coat, legs,
+    // lapels and each piece of hardware are independent physical surfaces.
     const seen = new Set();
     for (let index = 0; index < triangles.length; index++) {
       if (seen.has(index)) continue;
@@ -83,16 +85,19 @@ function armClearance(model) {
         }
       }
       surfaces.push({
-        mesh, vertices, triangles: component.map(triangle => triangles[triangle]),
+        mesh, bones, vertices, triangles: component.map(triangle => triangles[triangle]),
         closed: [...edges.values()].every(count => count === 2),
         label: `${mesh.material.name}/${bones.join(',')}`,
       });
     }
   });
-  assert.ok(arms.length > 1500 && armEdges.length > 2000, 'Measure both complete exported sleeves and gloves');
-  assert.ok(surfaces.some(surface => surface.label === 'wood/Hips' && surface.closed), 'Include the closed notebook surface');
-  assert.ok(surfaces.filter(surface => surface.label === 'brass/Hips' && surface.closed).length >= 17, 'Include the lens rim and handle');
-  assert.ok(surfaces.some(surface => surface.label === 'coat-noir/Spine' && surface.triangles.length > 500 && surface.closed), 'Include the actual closed coat torso');
+  assert.ok(arms.length > 1500 && armEdges.length > 2000, 'Measure both complete exported sleeves and hands');
+  assert.ok(surfaces.filter(surface => surface.label === 'wood/Hips' && surface.closed && surface.triangles.length > 150).length >= 2,
+    'Include the closed leather satchel and flap');
+  assert.ok(surfaces.filter(surface => surface.label === 'brass/Hips' && surface.closed).length >= 17,
+    'Include the buckles, rivets and strap fittings');
+  assert.ok(surfaces.some(surface => surface.mesh.material.name === 'coat-noir' && surface.bones.every(isTorso)
+    && surface.triangles.length > 500 && surface.closed), 'Include the actual closed coat torso, including its chest and shoulder skin weights');
   const ray = new Ray(), intersection = new Vector3(), closest = new Vector3();
   const triangle = new Triangle(), segmentBounds = new Box3();
   const direction = new Vector3(.173, .317, 1).normalize();
@@ -140,7 +145,7 @@ function armClearance(model) {
   };
 }
 
-test('detective sleeves and gloves clear the coat, legs and belt tools throughout Walk and Idle blends', () => {
+test('detective sleeves and hands clear the coat, legs and satchel throughout Walk and Idle blends', () => {
   const model = clone(detective.scene), check = armClearance(model);
   const mixer = new AnimationMixer(model);
   const walk = mixer.clipAction(detective.animations.find(clip => clip.name === 'Walk')).play();
@@ -158,6 +163,101 @@ test('detective sleeves and gloves clear the coat, legs and belt tools throughou
       walk.setEffectiveWeight(step / 8); idle.setEffectiveWeight(1 - step / 8);
       mixer.update(0);
       check(`Idle/Walk phase ${phase}/24, blend ${step}/8`);
+    }
+  }
+});
+
+test('sprinting flexes each elbow with its stride and clears the jacket and equipment', () => {
+  const model = clone(detective.scene);
+  const clearance = armClearance(model);
+  const animation = createAvatarAnimation(new AnimationMixer(model), detective.animations);
+  const motion = createSecondaryMotion(model);
+  const chains = ['L', 'R'].map(side => ['UpperArm', 'Forearm', 'Hand'].map(name => model.getObjectByName(name + side)));
+  const point = bone => bone.getWorldPosition(new Vector3());
+  const bend = ([upper, forearm, hand]) => Math.PI - point(upper).sub(point(forearm)).angleTo(point(hand).sub(point(forearm)));
+  const lifts = [[], []];
+  for (let frame = 0; frame < 180; frame++) {
+    resetSecondaryMotion(motion);
+    updateAvatarAnimation(animation, 1 / 60, { speed: 2.4, distance: 2.4 / 60 });
+    const authoredBend = chains.map(bend);
+    updateSecondaryMotion(motion, 1 / 60, { speed: 2.4, sprinting: true, gaitPhase: animation.gaitPhase });
+    clearance('Sprint at phase ' + animation.gaitPhase);
+    if (frame > 60) chains.forEach((chain, i) => lifts[i].push(bend(chain) - authoredBend[i]));
+  }
+  for (const angles of lifts) {
+    assert.ok(Math.min(...angles) > .3 && Math.max(...angles) < .85, 'visible, anatomically bounded elbow bend at speed');
+    assert.ok(Math.max(...angles) - Math.min(...angles) > .1, 'elbow flexion changes across a stride');
+  }
+  resetSecondaryMotion(motion);
+  updateAvatarAnimation(animation, 1 / 60, { talking: true });
+  const talkBend = chains.map(bend);
+  updateSecondaryMotion(motion, 1 / 60, { talking: true });
+  assert.deepEqual(chains.map(bend), talkBend, 'entering dialogue releases both arms to the authored gesture');
+});
+
+test('survey arm carriage and focused glances clear the jacket, hands and satchel fittings', () => {
+  const model = clone(detective.scene), check = armClearance(model);
+  const animation = createAvatarAnimation(new AnimationMixer(model), detective.animations);
+  const motion = createSecondaryMotion(model);
+  for (let frame = 0; frame < 16 * 60; frame++) {
+    const speed = frame < 15 * 60 ? .82 : 0;
+    resetSecondaryMotion(motion);
+    updateAvatarAnimation(animation, 1 / 60, { speed, distance: speed / 60, surveyWalk: true });
+    updateSecondaryMotion(motion, 1 / 60, {
+      speed, surveyWalk: true, gaitPhase: animation.gaitPhase,
+      surveyFocus: { yaw: frame < 8 * 60 ? -.8 : .8, pitch: .18 },
+    });
+    if (frame % 6 === 0) check('Survey frame ' + frame);
+  }
+});
+
+test('the field rig clears the coat and satchel while looking around, changing pace and approaching dialogue', () => {
+  const room = { bounds: { min: [-12, 0, -12], max: [12, 4, 12] }, colliders: [] };
+  const model = clone(detective.scene), check = armClearance(model);
+  const actor = { position: [0, 0, 0], rotationY: 0 };
+  const animation = createAvatarAnimation(new AnimationMixer(model), detective.animations, {}, actor);
+  const motion = createSecondaryMotion(model);
+  const left = { subject: [-1, 1, 2], yaw: -.78, pitch: .25 };
+  const right = { subject: [1, 1, 5], yaw: .78, pitch: .25 };
+  for (let frame = 0; frame < 280; frame++) {
+    const surveyWalk = frame < 94 || frame >= 182;
+    const talking = frame >= 230;
+    resetSecondaryMotion(motion);
+    stepLocomotion(actor, talking ? [0, 0] : [0, 1], 1 / 60, room, { speed: surveyWalk ? .82 : 1.4 });
+    const options = { speed: actor.speed, distance: actor.distance, surveyWalk, talking };
+    updateAvatarAnimation(animation, 1 / 60, options);
+    updateSecondaryMotion(motion, 1 / 60, {
+      ...options, surveyFocus: frame < 175 ? left : right, footwork: animation.footwork,
+      gaitPhase: animation.footwork.bodyPhase, talkWeight: animation.talkWeight,
+    });
+    if (frame % 3 === 0) check('Field glance at frame ' + frame);
+  }
+});
+
+test('field footwork keeps the sleeves clear through turns, entering dialogue and resuming', () => {
+  const room = { bounds: { min: [-15, 0, -15], max: [15, 4, 15] }, colliders: [] };
+  for (const speed of [.82, 1.4, 2.4]) {
+    const model = clone(detective.scene), check = armClearance(model);
+    const actor = { position: [0, 0, 0], rotationY: 0 };
+    const animation = createAvatarAnimation(new AnimationMixer(model), detective.animations, {}, actor);
+    const motion = createSecondaryMotion(model);
+    for (let frame = 0; frame < 375; frame++) {
+      const beat = frame % 125;
+      const direction = beat < 26 ? [0, 1] : beat < 47 ? [1, 0] : beat < 95 ? [0, 0] : [-1, 0];
+      const talking = beat >= 47 && beat < 95;
+      resetSecondaryMotion(motion);
+      stepLocomotion(actor, direction, 1 / 60, room, { speed, sprinting: speed > 2 });
+      if (talking) {
+        const difference = 3.1 - actor.rotationY;
+        actor.rotationY += Math.atan2(Math.sin(difference), Math.cos(difference)) * (1 - Math.exp(-7 / 60));
+      }
+      const options = { speed: actor.speed, distance: actor.distance, talking, surveyWalk: speed === .82 && actor.walking };
+      updateAvatarAnimation(animation, 1 / 60, options);
+      updateSecondaryMotion(motion, 1 / 60, {
+        ...options, turnRate: actor.turnRate, sprinting: actor.sprinting,
+        talkWeight: animation.talkWeight, gaitPhase: animation.footwork.bodyPhase, footwork: animation.footwork,
+      });
+      if (frame % 3 === 0) check(`Field at ${speed} m/s, frame ${frame}`);
     }
   }
 });

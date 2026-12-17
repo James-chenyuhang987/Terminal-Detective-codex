@@ -1,0 +1,203 @@
+{
+  "date": "2026-11-26",
+  "revision": "character-detail-v5",
+  "authoringTool": "Blender 5.2.2 LTS",
+  "source": "art/theater/terminal-detective-detail-v5.blend",
+  "sourceSha256": "3a70eefd9eada2a47058b6818106fe0903726252cdeffbaedd5ef5bcac7269a9",
+  "before": {
+    "totalBytes": 7722060,
+    "characters": {
+      "detective": {
+        "bytes": 848676,
+        "triangles": 12196,
+        "materials": 14,
+        "joints": 21,
+        "boneNames": [
+          "Root",
+          "Hips",
+          "Coat.L",
+          "Coat.R",
+          "Spine",
+          "Head",
+          "Jaw",
+          "UpperArm.L",
+          "Elbow.L",
+          "Forearm.L",
+          "Hand.L",
+          "UpperArm.R",
+          "Elbow.R",
+          "Forearm.R",
+          "Hand.R",
+          "Thigh.L",
+          "Shin.L",
+          "Foot.L",
+          "Thigh.R",
+          "Shin.R",
+          "Foot.R"
+        ]
+      },
+      "witness": {
+        "bytes": 651704,
+        "triangles": 9292,
+        "materials": 14,
+        "joints": 19,
+        "boneNames": [
+          "Root",
+          "Hips",
+          "Coat.L",
+          "Coat.R",
+          "Spine",
+          "Head",
+          "Jaw",
+          "UpperArm.L",
+          "Forearm.L",
+          "Hand.L",
+          "UpperArm.R",
+          "Forearm.R",
+          "Hand.R",
+          "Thigh.L",
+          "Shin.L",
+          "Foot.L",
+          "Thigh.R",
+          "Shin.R",
+          "Foot.R"
+        ]
+      },
+      "security": {
+        "bytes": 648644,
+        "triangles": 9180,
+        "materials": 10,
+        "joints": 19,
+        "boneNames": [
+          "Root",
+          "Hips",
+          "Coat.L",
+          "Coat.R",
+          "Spine",
+          "Head",
+          "Jaw",
+          "UpperArm.L",
+          "Forearm.L",
+          "Hand.L",
+          "UpperArm.R",
+          "Forearm.R",
+          "Hand.R",
+          "Thigh.L",
+          "Shin.L",
+          "Foot.L",
+          "Thigh.R",
+          "Shin.R",
+          "Foot.R"
+        ]
+      },
+      "scientist": {
+        "bytes": 667524,
+        "triangles": 9664,
+        "materials": 13,
+        "joints": 19,
+        "boneNames": [
+          "Root",
+          "Hips",
+          "Coat.L",
+          "Coat.R",
+          "Spine",
+          "Head",
+          "Jaw",
+          "UpperArm.L",
+          "Forearm.L",
+          "Hand.L",
+          "UpperArm.R",
+          "Forearm.R",
+          "Hand.R",
+          "Thigh.L",
+          "Shin.L",
+          "Foot.L",
+          "Thigh.R",
+          "Shin.R",
+          "Foot.R"
+        ]
+      }
+    }
+  },
+  "after": {
+    "totalBytes": 8754148,
+    "addedBytes": 1032088,
+    "characters": {
+      "detective": {
+        "bytes": 1127956,
+        "triangles": 17036,
+        "addedTriangles": 4840,
+        "materials": 14,
+        "joints": 28,
+        "addedJoints": 7
+      },
+      "witness": {
+        "bytes": 901180,
+        "triangles": 13584,
+        "addedTriangles": 4292,
+        "materials": 15,
+        "joints": 23,
+        "addedJoints": 4
+      },
+      "security": {
+        "bytes": 889684,
+        "triangles": 13250,
+        "addedTriangles": 4070,
+        "materials": 10,
+        "joints": 23,
+        "addedJoints": 4
+      },
+      "scientist": {
+        "bytes": 929816,
+        "triangles": 14028,
+        "addedTriangles": 4364,
+        "materials": 13,
+        "joints": 25,
+        "addedJoints": 6
+      }
+    }
+  },
+  "totalBytesIncludingInvestigationProps": 8912724,
+  "assetSha256": {
+    "balcony.glb": "d56d55ac32cc021480076d832e5c53cac78209160cbb46d963b596a00eecfe51",
+    "datacenter.glb": "97e553f6284e524e18aea5fec2a0b29f79a0c5f2af2d4138a194d05e5b144fb1",
+    "detective.glb": "7da3e48e7917dbf37ce5a602fbb315ccc357536577a7376ebb71ddfa5cbe9271",
+    "investigation-props.glb": "a7b29136a56c569433bbaad18ab9d59e4a1a76ad9e03f90b2d8c4dbb71f97cb1",
+    "laboratory.glb": "80fdfedb03dcecfe4a7080b3175e2419a394d861358beedf4ac184a022d12238",
+    "lobby.glb": "ceb48673015b58bb9d7564492cdc0fa7cdacd7abe19c056f65741776dd3e5389",
+    "office.glb": "5843bea5b5a377a62d9f5599e96c6c0c4d0b18a51d234cecac2ba5ffaeb879dc",
+    "scientist.glb": "c0f97702309f6c4844fd65c654d2df86d75e589aef80548ad381b4fbb10d6a34",
+    "security.glb": "c63c6404e23f74e9d74d1e9563298430138cdfa5296b2d166d2fa1ca80543fea",
+    "witness.glb": "0e02e2321632dafbff7d228c5cea10f53563ef4f96ed8bbf6b83a555accf4fe7"
+  },
+  "validation": {
+    "fullTests": {
+      "passed": 1355,
+      "failed": 0
+    },
+    "targetedCharacterTests": {
+      "passed": 61,
+      "failed": 0
+    },
+    "typecheck": "passed",
+    "lint": "passed",
+    "productionBuild": "passed",
+    "assetValidator": "passed",
+    "browser": [
+      "Walk/Talk clips",
+      "skeleton overlay",
+      "detective/scientist models",
+      "actual scene walk/sprint controls",
+      "no observed console warnings/errors"
+    ],
+    "visualReview": [
+      "character-comparison.png",
+      "detective-detail.png",
+      "detective-back.png",
+      "detective-walk.png"
+    ],
+    "limitations": [
+      "No device FPS benchmark or production playthrough was performed."
+    ]
+  }
+}

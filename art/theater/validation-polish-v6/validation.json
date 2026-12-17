@@ -1,0 +1,121 @@
+{
+  "date": "2026-11-26",
+  "scope": "Final v6 exported characters and input-driven runtime secondary motion. Blender render review, real-GLB regression tests and local browser checks; no production playthrough or device FPS benchmark.",
+  "candidateDirectory": "model-polish.local/candidate",
+  "source": "art/theater/terminal-detective-polish-v6.blend",
+  "combinedGLBBytes": 8929116,
+  "budgetBytes": 9000000,
+  "bytesAdded": 16392,
+  "fileCount": 10,
+  "unchangedGLBs": [
+    "balcony.glb",
+    "datacenter.glb",
+    "investigation-props.glb",
+    "laboratory.glb",
+    "lobby.glb",
+    "office.glb"
+  ],
+  "characters": {
+    "detective": {
+      "triangles": 17164,
+      "bytes": 1132056,
+      "trianglesAdded": 128
+    },
+    "witness": {
+      "triangles": 13712,
+      "bytes": 905280,
+      "trianglesAdded": 128
+    },
+    "security": {
+      "triangles": 13378,
+      "bytes": 893780,
+      "trianglesAdded": 128
+    },
+    "scientist": {
+      "triangles": 14156,
+      "bytes": 933912,
+      "trianglesAdded": 128
+    }
+  },
+  "validation": {
+    "assetValidator": "passed",
+    "stagedNodeTests": 66,
+    "passed": 66,
+    "failed": 0,
+    "suites": [
+      "theaterAssets",
+      "theaterRigDetail",
+      "theaterArmClearance",
+      "theaterMotion",
+      "theaterFootPlant"
+    ],
+    "fullTests": {
+      "passed": 1365,
+      "failed": 0
+    },
+    "secondaryAndRendererTests": {
+      "passed": 22,
+      "failed": 0
+    },
+    "typecheck": "passed",
+    "lint": "passed",
+    "productionBuild": "passed",
+    "diffCheck": "passed",
+    "browser": [
+      "Updated model preview and inertia toggle",
+      "Real scene sprint/reversal",
+      "Freeze and resume",
+      "No observed scene console errors/warnings"
+    ]
+  },
+  "visualReview": [
+    "Ankle material junction is clean in the standing front and walking views.",
+    "Sleeve cap has a narrower crown and a smoother rounded shoulder transition.",
+    "No visible glove/coat, floor or thigh/hem intersections in reviewed views."
+  ],
+  "files": {
+    "scientist.glb": {
+      "bytes": 933912,
+      "sha256": "3b88d7e2e1cfce63c8d4b0953e1fd6371e83b93145cd0cfadf38be1d357535dd"
+    },
+    "office.glb": {
+      "bytes": 980604,
+      "sha256": "5843bea5b5a377a62d9f5599e96c6c0c4d0b18a51d234cecac2ba5ffaeb879dc"
+    },
+    "datacenter.glb": {
+      "bytes": 1555424,
+      "sha256": "97e553f6284e524e18aea5fec2a0b29f79a0c5f2af2d4138a194d05e5b144fb1"
+    },
+    "investigation-props.glb": {
+      "bytes": 158576,
+      "sha256": "a7b29136a56c569433bbaad18ab9d59e4a1a76ad9e03f90b2d8c4dbb71f97cb1"
+    },
+    "security.glb": {
+      "bytes": 893780,
+      "sha256": "4b5697033cd4195dd2c5d499327b5456d79671b27b97b585accb422a94d7e5c4"
+    },
+    "laboratory.glb": {
+      "bytes": 855988,
+      "sha256": "80fdfedb03dcecfe4a7080b3175e2419a394d861358beedf4ac184a022d12238"
+    },
+    "lobby.glb": {
+      "bytes": 780012,
+      "sha256": "ceb48673015b58bb9d7564492cdc0fa7cdacd7abe19c056f65741776dd3e5389"
+    },
+    "balcony.glb": {
+      "bytes": 733484,
+      "sha256": "d56d55ac32cc021480076d832e5c53cac78209160cbb46d963b596a00eecfe51"
+    },
+    "detective.glb": {
+      "bytes": 1132056,
+      "sha256": "86118611cda6c8561cb75b3803f2d408a1b8439c43ed4cf84e2e5a1bcbaa47cd"
+    },
+    "witness.glb": {
+      "bytes": 905280,
+      "sha256": "569cce61173f7fbe8ccdc8bacabfcdeb909920e855ca49cd1b6d1e9c1face4de"
+    }
+  },
+  "sourceSha256": "9207afa11191516f9339d5e614525b3cd7255820aa27deec2482baff7ee02822",
+  "installedAssetDirectory": "public/assets/theater",
+  "transitionMeasurements": "art/theater/validation-polish-v6/transitions.json"
+}

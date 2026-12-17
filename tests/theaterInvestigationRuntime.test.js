@@ -135,14 +135,14 @@ test('a newly revealed object waits for a stationary detective to leave before i
   assert.ok(isWalkable([2, 0, 2], leaving));
 });
 
-test('the new Blender prop library stays decoder-free and keeps the entire theater below 8 MB', async () => {
+test('the Blender prop library stays decoder-free and keeps the detailed theater below 9 MB', async () => {
   const meta = JSON.parse(readFileSync(new URL('investigation-props.json', assetRoot), 'utf8'));
   const bytes = readFileSync(new URL(meta.file, assetRoot));
   assert.equal(bytes.length, meta.bytes);
   assert.ok(bytes.length < 200_000);
   assert.ok(meta.triangles < 3000);
   const original = JSON.parse(readFileSync(new URL('manifest.json', assetRoot), 'utf8'));
-  assert.ok(original.totalBytes + meta.bytes < 8_000_000);
+  assert.ok(original.totalBytes + meta.bytes < 9_000_000);
   const json = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
   assert.equal(json.images, undefined); assert.equal(json.textures, undefined); assert.equal(json.extensionsRequired, undefined);
   assert.equal(json.animations, undefined); assert.equal(json.skins, undefined);

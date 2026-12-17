@@ -34,15 +34,29 @@ export function InvestigationPropModel({ kind, targetId = '', completed = false,
 }
 
 export default function InvestigationProps({ targets, nearbyKey = '', focusedId = null, lang = 'zh', shadows = true }) {
-  return <>{targets.map(target => {
+  return <>{targets.map((target, index) => {
     const highlighted = targetKey(target) === nearbyKey || target.id === focusedId;
     return <group key={target.id} position={target.position}>
-      <mesh position={[0, .45, 0]} castShadow={shadows} receiveShadow><boxGeometry args={[.40, .90, .40]} /><meshStandardMaterial color="#27363e" roughness={.78} metalness={.18} /></mesh>
-      <mesh position={[0, .905, 0]} receiveShadow><boxGeometry args={[.48, .035, .40]} /><meshStandardMaterial color={target.completed ? '#435c4e' : '#554b3b'} roughness={.7} /></mesh>
+      <mesh position={[0, .43, 0]} castShadow={shadows} receiveShadow>
+        <boxGeometry args={[.25, .84, .24]} /><meshStandardMaterial color="#1a2b34" roughness={.48} metalness={.5} />
+      </mesh>
+      <mesh position={[0, .045, 0]} receiveShadow>
+        <boxGeometry args={[.42, .09, .39]} /><meshStandardMaterial color="#16252e" roughness={.58} metalness={.57} />
+      </mesh>
+      <mesh position={[0, .871, 0]} castShadow={shadows} receiveShadow>
+        <boxGeometry args={[.43, .105, .386]} /><meshStandardMaterial color="#303f47" metalness={.45} roughness={.38} />
+      </mesh>
+      <mesh position={[0, .843, .195]}>
+        <boxGeometry args={[highlighted ? .38 : .12, .012, .005]} />
+        <meshBasicMaterial color={target.completed ? '#83efb1' : highlighted ? '#6affff' : '#71acbc'} toneMapped={false} />
+      </mesh>
       <group position={[0, .928, 0]}><InvestigationPropModel kind={target.propKind} targetId={target.id} completed={target.completed} shadows={shadows} /></group>
-      <Html position={[0, 1.33, 0]} center distanceFactor={7} zIndexRange={[1, 0]} style={{ pointerEvents: 'none', whiteSpace: 'nowrap', opacity: highlighted ? 1 : .76 }}>
-        <span aria-hidden="true" style={{ display: 'block', padding: '5px 8px', maxWidth: 190, overflow: 'hidden', textOverflow: 'ellipsis', borderRadius: 3, background: '#07131ce8', border: `1px solid ${target.accent}`, color: '#e0e8e5', fontSize: 11 }}>{target.completed ? '✓ ' : '◇ '}{lang === 'zh' ? target.label : target.labelEn}</span>
-      </Html>
+      {(!focusedId || highlighted) && <Html position={[0, 1.39, 0]} center zIndexRange={[2, 0]} style={{ pointerEvents: 'none' }}>
+        <span aria-hidden="true" className="td-field-marker" data-active={highlighted} data-complete={target.completed}>
+          <b>{target.completed ? '✓' : String(index + 1).padStart(2, '0')}</b>
+          {highlighted && <span>{lang === 'zh' ? target.label : target.labelEn}</span>}
+        </span>
+      </Html>}
     </group>;
   })}</>;
 }

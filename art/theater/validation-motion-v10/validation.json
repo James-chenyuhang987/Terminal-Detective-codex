@@ -1,0 +1,201 @@
+{
+  "version": 10,
+  "date": "2026-12-14",
+  "scope": "Field detective locomotion on the original flat floors",
+  "unchanged": {
+    "assets": [
+      "balcony.glb",
+      "datacenter.glb",
+      "detective.glb",
+      "investigation-props.glb",
+      "laboratory.glb",
+      "lobby.glb",
+      "office.glb",
+      "scientist.glb",
+      "security.glb",
+      "witness.glb",
+      "manifest.json"
+    ],
+    "blender": {
+      "art/theater/terminal-detective-noir-v9.blend": {
+        "bytes": 3571042,
+        "sha256": "1519a072bdb86db7eb73f65c72660376360597fec4e0146eab4fda154df3a402"
+      }
+    },
+    "detective": {
+      "bytes": 1156756,
+      "sha256": "e27ac62a9bf2ab71b3dca3f9e55d19725f345832c3114cdd687694415f66f06e"
+    },
+    "verifiedAgainstV9": true,
+    "buildAssetHashesMatch": true
+  },
+  "comparison": {
+    "model": "detective.glb",
+    "simulationHz": 120,
+    "renderHz": 60,
+    "positionsAndHeadingsMatch": 826,
+    "conditions": "Identical control inputs, camera, floor and lighting. The labels identify segments playing at half speed.",
+    "firstStep": {
+      "secondsAfterInput": 0.15,
+      "videoFrameOneBased": 42,
+      "rootTravelMetres": 0.11261820362585175,
+      "ankleSeparationAlongTravelMetres": {
+        "before": 0.6208652899475902,
+        "after": 0.17283424999746427
+      }
+    }
+  },
+  "gait": {
+    "simulationHz": 60,
+    "method": "Walk forward for 2.3 seconds or run forward for 2.4 seconds, then release for 0.6 seconds. Steady samples start after frame 49. Hip speed uses consecutive displayed poses.",
+    "walk": {
+      "before": {
+        "peakVerticalHipSpeedMps": 1.087964,
+        "steadyHipExcursionMetres": 0.062,
+        "framesWithBothSolesAbove2mm": 0,
+        "steadyFrames": 89
+      },
+      "after": {
+        "peakVerticalHipSpeedMps": 0.331821,
+        "steadyHipExcursionMetres": 0.046973,
+        "framesWithBothSolesAbove2mm": 0,
+        "steadyFrames": 89
+      }
+    },
+    "run": {
+      "before": {
+        "peakVerticalHipSpeedMps": 1.4012,
+        "steadyHipExcursionMetres": 0.061957,
+        "framesWithBothSolesAbove2mm": 0,
+        "steadyFrames": 95
+      },
+      "after": {
+        "peakVerticalHipSpeedMps": 0.658249,
+        "steadyHipExcursionMetres": 0.059234,
+        "framesWithBothSolesAbove2mm": 10,
+        "steadyFrames": 95
+      }
+    }
+  },
+  "turns": {
+    "simulationHz": 60,
+    "method": "Mean cumulative motion in metres of the less mobile heel or toe point, summed over both shoes on consecutive ground-contact frames during the first second of a turn. Sixteen trials per turn with 69 to 114 lead-in ticks in increments of three. Includes intentional pivoting, so this is a comparison proxy for sliding.",
+    "before": {
+      "0.82mps_45deg": 0.158,
+      "0.82mps_90deg": 0.318,
+      "0.82mps_180deg": 0.572,
+      "1.4mps_45deg": 0.214,
+      "1.4mps_90deg": 0.343,
+      "1.4mps_180deg": 0.613,
+      "2.4mps_45deg": 0.198,
+      "2.4mps_90deg": 0.419,
+      "2.4mps_180deg": 0.711
+    },
+    "after": {
+      "0.82mps_45deg": 0.106,
+      "0.82mps_90deg": 0.223,
+      "0.82mps_180deg": 0.363,
+      "1.4mps_45deg": 0.09,
+      "1.4mps_90deg": 0.244,
+      "1.4mps_180deg": 0.419,
+      "2.4mps_45deg": 0.051,
+      "2.4mps_90deg": 0.227,
+      "2.4mps_180deg": 0.43
+    }
+  },
+  "sprintStop": {
+    "simulationHz": 120,
+    "releaseTrials": 24,
+    "startedInFlight": 3,
+    "soleThresholdMetres": 0.001,
+    "longestConsecutiveAirborneFramesAfterRelease": 5,
+    "maximumRootDisplacementAfterReleaseMetres": 0
+  },
+  "browser": {
+    "scene": "Offline data center fixture from the first case",
+    "apPreserved": "AP\n20",
+    "finalDistance": "1.1 m",
+    "finalPrompt": "E端子下的折叠收据",
+    "stopsHeld": true,
+    "viewports": [
+      "1280x720 field movement",
+      "390x844 and 1280x720 object controls",
+      "1344x850 office conversation, movement and stop"
+    ],
+    "playback": {
+      "comparison": {
+        "width": 1280,
+        "height": 720,
+        "duration": 13.766667,
+        "fps": 60,
+        "frames": 826,
+        "sampledSeconds": [
+          0.69,
+          2.5,
+          4.35,
+          5.65,
+          7.2,
+          8.8,
+          10.2,
+          12.9,
+          13.6
+        ],
+        "ended": true
+      },
+      "field": {
+        "width": 1280,
+        "height": 720,
+        "duration": 8.066667,
+        "fps": 30,
+        "frames": 242,
+        "sampledSeconds": [
+          0.1,
+          1.4,
+          2.6,
+          3.8,
+          5.4,
+          6.7,
+          7.95
+        ],
+        "ended": true
+      }
+    },
+    "encoding": "Blender 5.2.2 LTS H.264 controlled-clock video, silent. Playback rate does not measure live rendering speed."
+  },
+  "test": {
+    "total": 1406,
+    "pass": 1406,
+    "fail": 0,
+    "motionFrequenciesHz": [
+      30,
+      60,
+      144
+    ],
+    "typecheck": true,
+    "lint": true,
+    "build": true,
+    "buildWarning": "Vite reported the existing asynchronous theaterWorld chunk above 500 kB."
+  },
+  "media": {
+    "comparison.mp4": {
+      "bytes": 3452705,
+      "sha256": "d5d67b05d8529f941d37652bb6a531d2ff054c1435d69ffbe48d82682845f1f1"
+    },
+    "field.mp4": {
+      "bytes": 4330752,
+      "sha256": "5cc07ce69c3463ec8b544f3dfda435b3caf3ef86a7b29a3ce8eb667ffc3103c2"
+    },
+    "review.html": {
+      "bytes": 6470,
+      "sha256": "66f767a2cecfe776ef694130a5b2467e4da26fef68330ee563523fe77d7a66ed"
+    },
+    "field.png": {
+      "bytes": 772201,
+      "sha256": "830a81d5d1a425969322f5cd431562e8fcfee5aac341924e21c49168c251dd8b"
+    },
+    "first-step.png": {
+      "bytes": 208866,
+      "sha256": "a273fa47ce148bea46da631d11239b81a9552779f0653170ec832ff5e2f75c7b"
+    }
+  }
+}

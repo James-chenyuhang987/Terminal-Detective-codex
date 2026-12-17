@@ -5,14 +5,20 @@ import math
 from pathlib import Path
 import sys
 
+sys.dont_write_bytecode = True
+
 import bpy
 from mathutils import Matrix, Vector
+
+sys.path.insert(0, str(Path(__file__).parent))
+from noir_cast import build_cast_member, pack_paint, paint_occlusion
 
 ROOT = Path(__file__).resolve().parents[2]
 args = argparse.ArgumentParser()
 args.add_argument('--preview-dir', type=Path)
 args.add_argument('--skip-render', action='store_true')
 args.add_argument('--characters-only', action='store_true', help='Preserve scene GLBs and their manifest entries')
+args.add_argument('--assets-dir', type=Path, help='Optional staging directory containing the existing library manifest and scene GLBs')
 args.add_argument('--source-output', type=Path, required=True, help='New .blend path; existing sources are never overwritten')
 opts = args.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
 if not bpy.app.background:
@@ -24,8 +30,7 @@ if source_output == ROOT / 'art/theater/terminal-detective-library.blend':
     args.error('The original editable library is protected; choose a new source filename')
 if not opts.skip_render and opts.preview_dir is None:
     args.error('--preview-dir must point to a session artifact directory, or use --skip-render')
-sys.dont_write_bytecode = True
-OUT = ROOT / 'public/assets/theater'
+OUT = opts.assets_dir.resolve() if opts.assets_dir else ROOT / 'public/assets/theater'
 SOURCE = ROOT / 'art/theater'
 OUT.mkdir(parents=True, exist_ok=True)
 SOURCE.mkdir(parents=True, exist_ok=True)
@@ -61,10 +66,18 @@ DETECTIVE_CHEST_PITCH = math.radians(13)
 DETECTIVE_HEAD_PITCH = math.radians(8)
 
 
+def sleeve_inset(y, role):
+    # Move the arm chain and the tailoring together. The shoulder socket is
+    # inside the sleeve crown, the elbow nearer the ribs than the wrist.
+    base = {'detective':.028, 'witness':.052, 'scientist':.044, 'security':.029}[role]
+    return base + .008*math.exp(-((y-1.12)/.11)**2) - .008*smoothstep((y-1.21)/.14)
+
+
 def arm_point(point, role):
-    # Keep the shoulder seam fixed while lengthening both arm segments.
     x, y, z = point
-    return (x, 1.35+(y-1.35)*DETECTIVE_ARM_LENGTH, z) if role == 'detective' else point
+    if x:
+        x -= math.copysign(sleeve_inset(y, role), x)
+    return x, 1.35+(y-1.35)*DETECTIVE_ARM_LENGTH if role == 'detective' else y, z
 
 
 def glove_point(point, role):
@@ -72,7 +85,7 @@ def glove_point(point, role):
     # change the carefully fitted hand-under-chin contact in Talk.
     x, y, z = point
     wrist_shift = (.923-1.35)*(DETECTIVE_ARM_LENGTH-1) if role == 'detective' else 0
-    return (x, y+wrist_shift, z)
+    return (x-math.copysign(sleeve_inset(.923,role),x), y+wrist_shift, z)
 
 
 def material(name, color, metallic=0.0, rough=0.75, glow=0.0):
@@ -602,54 +615,6 @@ def export(name, armature=False):
     )
 
 
-def body_shell(name, rings, mat, bone='Spine', segments=24):
-    # Shared, smooth side normals make the silhouette read as tailored cloth;
-    # keep the end caps flat rather than shading them like a rounded balloon.
-    vertices = []
-    for height, rx, rz, zoffset in rings:
-        for i in range(segments):
-            a = i*math.tau/segments
-            vertices.append((math.sin(a)*rx, height, math.cos(a)*rz+zoffset))
-    faces = []
-    for row in range(len(rings)-1):
-        for i in range(segments):
-            a = row*segments+i
-            b = row*segments+(i+1)%segments
-            faces.append((a, b, b+segments, a+segments))
-    faces += [tuple(reversed(range(segments))), tuple((len(rings)-1)*segments+i for i in range(segments))]
-    obj = panel(name, vertices, faces, mat, bone)
-    for face in list(obj.data.polygons)[:-2]:
-        face.use_smooth = True
-    return obj
-
-
-def cloth_panel(name, vertices, faces, mat, bone='Spine'):
-    obj = panel(name, vertices, faces, mat, bone)
-    solid = obj.modifiers.new('Folded cloth edge', 'SOLIDIFY')
-    solid.thickness = .004
-    solid.offset = 0  # Mirrored lapels keep the same clearance on both sides.
-    bpy.ops.object.modifier_apply(modifier=solid.name)
-    bevel = obj.modifiers.new('Soft sewn edge', 'BEVEL')
-    bevel.width, bevel.segments = .002, 2
-    bpy.ops.object.modifier_apply(modifier=bevel.name)
-    return obj
-
-
-def tailored_boot(side, suffix):
-    # Shape the upper around the instep and rounded toe; the sole retains its
-    # authored heel/toe contact envelope used by IK and runtime foot locking.
-    obj = body_shell('Shaped leather boot '+suffix,
-                     [(.023,.067,.123,.057),(.046,.071,.129,.057),
-                      (.075,.070,.125,.053),(.102,.064,.106,.041),
-                      (.129,.057,.075,.021),(.157,.053,.052,.004),
-                      (.173,.052,.050,.002)], 'ink', 'Foot.'+suffix)
-    obj.location.x = side*.112
-    box('Boot sole '+suffix, (side*.112,.013,.057), (.151,.026,.273), 'blue', .01, 'Foot.'+suffix)
-    for i in range(3):
-        z, y = .036+i*.021, .160-i*.012
-        rod('Boot lacing '+suffix,(side*.112-.027,y,z),(side*.112+.027,y,z+.007),.0025,'navy','Foot.'+suffix,vertices=6)
-
-
 def smoothstep(t):
     t = max(0.0, min(1.0, t))
     return t*t*t*(10+t*(-15+6*t))
@@ -670,324 +635,11 @@ def septic_segment(start, end, start_velocity, end_velocity, t):
     return start*h00 + start_velocity*h10 + end*h01 + end_velocity*h11
 
 
-def tailored_leg(side, suffix):
-    # Shared rings, not disconnected rigid cylinders: blend through knee and ankle.
-    # The bind silhouette follows a nearly straight hip-to-ankle centerline;
-    # the IK pole creates the visible knee bend only during the swing phase.
-    sections = [(.985,.092,0),(.93,.097,.005),(.82,.09,.011),(.69,.081,.017),
-                (.60,.075,.019),(.55,.075,KNEE_FORWARD),(.50,.073,.019),
-                (.43,.069,.016),(.32,.062,.011),(.22,.056,.006),(.16,.053,.002),(.115,.052,0)]
-    vertices = []
-    for y, radius, z in sections:
-        vertices.extend((side*.112+radius*math.sin(i*math.tau/16), y,
-                         z+radius*math.cos(i*math.tau/16)) for i in range(16))
-    faces = []
-    for row in range(len(sections)-1):
-        for i in range(16):
-            a, b = row*16+i, row*16+(i+1)%16
-            faces.append((a,b,b+16,a+16))
-    faces += [tuple(reversed(range(16))), tuple((len(sections)-1)*16+i for i in range(16))]
-    # These rings run from hip to ankle, so reverse the ascending-loft order
-    # to keep the exported surface normals facing outwards.
-    obj = panel('Continuous tailored leg '+suffix, vertices, [tuple(reversed(face)) for face in faces], 'navy')
-    groups = {name:obj.vertex_groups.new(name=name+'.'+suffix) for name in ('Thigh','Shin','Foot')}
-    for row,(y,_,_) in enumerate(sections):
-        foot = 1-smoothstep((y-.125)/.10)
-        thigh = smoothstep((y-.47)/.16)
-        for name, weight in [('Thigh',thigh),('Shin',(1-thigh)*(1-foot)),('Foot',(1-thigh)*foot)]:
-            if weight:
-                groups[name].add(list(range(row*16,(row+1)*16)),weight,'REPLACE')
-    for face in obj.data.polygons:
-        face.use_smooth = True
-
-
-def sculpted_head(skin):
-    # One continuous jaw/cheek/brow surface, rather than stacked face/chin spheres.
-    rings = [(1.448,.044,.047,.024),(1.461,.065,.057,.023),(1.480,.086,.067,.021),
-             (1.512,.108,.083,.014),(1.537,.123,.096,.011),(1.559,.133,.105,.007),
-             (1.583,.136,.107,.003),(1.604,.136,.107,0),(1.630,.133,.106,-.004),
-             (1.655,.128,.103,-.008),(1.683,.116,.094,-.011),
-             (1.704,.101,.081,-.012),(1.723,.077,.064,-.012),
-             (1.738,.046,.040,-.012),(1.746,.008,.008,-.012)]
-    segments = 32
-    vertices=[]
-    for y,rx,rz,offset in rings:
-        for i in range(segments):
-            angle=i*math.tau/segments
-            vertices.append((rx*math.sin(angle),y,offset+rz*math.cos(angle)))
-    faces=[]
-    for row in range(len(rings)-1):
-        for i in range(segments):
-            a,b=row*segments+i,row*segments+(i+1)%segments
-            faces.append((a,b,b+segments,a+segments))
-    faces += [tuple(reversed(range(segments))),tuple((len(rings)-1)*segments+i for i in range(segments))]
-    obj=panel('Continuous sculpted face',vertices,faces,skin)
-    head=obj.vertex_groups.new(name='Head')
-    jaw=obj.vertex_groups.new(name='Jaw')
-    for row,(y,_,_,_) in enumerate(rings):
-        weight=.65*(1-smoothstep((y-1.47)/.055))
-        indices=list(range(row*segments,(row+1)*segments))
-        head.add(indices,1-weight,'REPLACE')
-        if weight: jaw.add(indices,weight,'REPLACE')
-    for face in obj.data.polygons: face.use_smooth=True
-
-
-def tailored_sleeve(side,suffix,coat,preserve_elbow=False):
-    sections=[(.213,1.39,0,.059,.075),(.230,1.37,0,.072,.084),(.244,1.35,0,.077,.087),
-              (.257,1.32,.001,.078,.087),(.270,1.29,.002,.074,.081),
-              (.286,1.21,.007,.068,.073),(.304,1.13,.011,.061,.064),(.310,1.09,.016,.058,.062),
-              (.317,1.03,.028,.053,.058),(.325,.95,.043,.046,.051),(.327,.914,.05,.044,.049)]
-    if preserve_elbow:
-        # Sample the elbow's whole bend zone so it forms a rounded sleeve
-        # instead of concentrating the fold into one strip of triangles.
-        for y in [1.23,1.19,1.17,1.15,1.12,1.11,1.10,1.07,1.05,1.01,.99]:
-            for top,bottom in zip(sections,sections[1:]):
-                if top[1] > y > bottom[1]:
-                    t=(top[1]-y)/(top[1]-bottom[1])
-                    sections.append(tuple(top[i]+(bottom[i]-top[i])*t for i in range(5)))
-                    break
-            sections.sort(key=lambda section:-section[1])
-    vertices=[]
-    for x,y,z,rx,rz in sections:
-        # Taper the extra sleeve volume into the existing shoulder seam.
-        width = 1+(DETECTIVE_SLEEVE_WIDTH-1)*(1-smoothstep((y-1.29)/.10)) if preserve_elbow else 1
-        height = arm_point((x,y,z),'detective')[1] if preserve_elbow and y<1.35 else y
-        vertices.extend((side*x+rx*width*math.sin(i*math.tau/16),height,z+rz*width*math.cos(i*math.tau/16)) for i in range(16))
-    faces=[]
-    for row in range(len(sections)-1):
-        for i in range(16):
-            a,b=row*16+i,row*16+(i+1)%16
-            faces.append((a,b,b+16,a+16))
-    faces += [tuple(reversed(range(16))),tuple((len(sections)-1)*16+i for i in range(16))]
-    obj=panel('Continuous tailored sleeve '+suffix,vertices,[tuple(reversed(face)) for face in faces],coat)
-    chest=obj.vertex_groups.new(name='Spine')
-    upper=obj.vertex_groups.new(name='UpperArm.'+suffix)
-    lower=obj.vertex_groups.new(name='Forearm.'+suffix)
-    elbow=obj.vertex_groups.new(name='Elbow.'+suffix) if preserve_elbow else None
-    for row,(_,y,_,_,_) in enumerate(sections):
-        weight=smoothstep((y-1.064)/.096)
-        # Anchor the sleeve cap to the jacket when the thinking arm lifts;
-        # a rigid UpperArm cap would peel away from the shoulder seam.
-        shoulder=smoothstep((y-1.29)/.10)
-        indices=list(range(row*16,(row+1)*16))
-        if shoulder: chest.add(indices,shoulder,'REPLACE')
-        if elbow:
-            # Share the bend over a broader part of the fuller sleeve so
-            # the inside elbow does not fold into a single sharp crease.
-            upper_weight=smoothstep((y-1.11)/.13)
-            lower_weight=smoothstep((1.11-y)/.13)
-            elbow_weight=1-upper_weight-lower_weight
-            for group,value in [(upper,upper_weight),(elbow,elbow_weight),(lower,lower_weight)]:
-                if value and shoulder<1: group.add(indices,value*(1-shoulder),'REPLACE')
-        else:
-            if weight and shoulder<1: upper.add(indices,weight*(1-shoulder),'REPLACE')
-            if weight<1: lower.add(indices,1-weight,'REPLACE')
-    for face in obj.data.polygons: face.use_smooth=True
-
-
-def trench_skirt(side,suffix,coat,hem=.60):
-    # Flare the front edges outside the thigh's swept volume. A tight closed
-    # ellipse cuts through the knees when the actor stands or strides forward.
-    sections=[(1.064,.199,.145,.16),(.985,.217,.167,.35),(.91,.238,.186,.72),
-              (.83,.260,.202,1.05),(hem,.275,.215,1.16)]
-    vertices=[]
-    for y,rx,rz,opening in sections:
-        for i in range(13):
-            angle=opening+(math.pi-.13-opening)*i/12
-            vertices.append((side*rx*math.sin(angle),y,rz*math.cos(angle)-.002))
-    faces=[]
-    for row in range(len(sections)-1):
-        for i in range(12):
-            a=row*13+i
-            faces.append((a,a+1,a+14,a+13) if side<0 else (a,a+13,a+14,a+1))
-    obj=panel('Continuous vented coat '+suffix,vertices,faces,coat)
-    hips=obj.vertex_groups.new(name='Hips')
-    tail=obj.vertex_groups.new(name='Coat.'+suffix)
-    for row,(y,_,_,_) in enumerate(sections):
-        weight=smoothstep((1.06-y)/.20)
-        indices=list(range(row*13,(row+1)*13))
-        if weight<1: hips.add(indices,1-weight,'REPLACE')
-        if weight: tail.add(indices,weight,'REPLACE')
-    for face in obj.data.polygons: face.use_smooth=True
-    # The lining gives thin cloth an actual edge, without rigid overlapping blocks.
-    bpy.context.view_layer.objects.active=obj
-    solid=obj.modifiers.new('Coat cloth thickness','SOLIDIFY');solid.thickness=.007
-    bpy.ops.object.modifier_apply(modifier=solid.name)
-
-
-def refine_head_proportions(role):
-    # All head accessories follow the same adult-scale transform, including the hat and glasses.
-    for obj in PARTS:
-        if obj.type!='MESH' or obj.name.startswith('Neck'): continue
-        groups={group.name for group in obj.vertex_groups}
-        if not groups or not groups.issubset({'Head','Jaw'}): continue
-        inverse=obj.matrix_world.inverted()
-        for vertex in obj.data.vertices:
-            point=obj.matrix_world @ vertex.co
-            point.x *= .86 * {'detective':1,'witness':.96,'security':1.045,'scientist':.98}[role]
-            point.y *= .88
-            point.z = 1.4+(point.z-1.4)*.84+.045
-            vertex.co=inverse @ point
-
-
 def make_character(role):
     scene = new_scene('Character_'+role)
-    skin = {'detective':'skin-warm', 'witness':'skin-peach', 'security':'skin-olive', 'scientist':'skin-pale'}[role]
-    coat = {'detective':'coat-noir', 'witness':'wine', 'security':'blue', 'scientist':'paper'}[role]
-    hair = {'detective':'hair-dark', 'witness':'hair-dark', 'security':'hair-brown', 'scientist':'hair-silver'}[role]
-    build={'detective':(1,1),'witness':(.93,.90),'security':(1.075,1.08),'scientist':(.96,.95)}[role]
-    torso=[(.984,.182,.113,0),(1.025,.181,.115,0),(1.09,.178,.117,0),
-           (1.16,.187,.122,0),(1.23,.200,.126,0),(1.29,.219,.129,-.002),
-           (1.34,.232,.126,-.003),(1.365,.226,.119,-.003),
-           (1.391,.192,.100,-.002),(1.409,.133,.080,0),(1.416,.083,.070,0)]
-    body_shell('Tailored torso',[(y,rx*build[0],rz*build[1],z) for y,rx,rz,z in torso],coat)
-    ellipsoid('Pelvis', (0,.974,-.007), (.176,.102,.117), 'navy', 'Hips')
-    body_shell('Neck sculpted contour',[(1.385,.065,.053,-.006),(1.414,.054,.047,-.007),
-               (1.453,.050,.044,-.006),(1.486,.055,.047,-.002),(1.511,.063,.051,.002)],skin,'Head')
-    sculpted_head(skin)
-    for side in (-1,1):
-        ellipsoid('Ear', (side*.137,1.565,-.006), (.020,.039,.018), skin, 'Head')
-        ellipsoid('Eye white', (side*.055,1.594,.102), (.027,.012,.009), 'white', 'Head')
-        ellipsoid('Iris', (side*.055,1.594,.111), (.010,.010,.004), 'hair-brown' if role!='scientist' else 'blue', 'Head', segments=12,rings=6)
-        ellipsoid('Pupil', (side*.055,1.594,.115), (.005,.008,.002), 'ink', 'Head', segments=10,rings=6)
-        ellipsoid('Eye glint', (side*.053,1.598,.117), (.0025,.0025,.001), 'white','Head',segments=8,rings=4)
-        rod('Expressive eyebrow', (side*.027,1.618,.111), (side*.082,1.622 if role!='security' else 1.613,.095), .006,hair,'Head',vertices=8)
-        rod('Upper eyelid', (side*.029,1.604,.111), (side*.080,1.601,.10), .003,skin,'Head',vertices=6)
-        rod('Lower eyelid', (side*.031,1.583,.109), (side*.077,1.584,.101), .0025,skin,'Head',vertices=6)
-    nose_rows=[(1.614,.012,.108,.003),(1.594,.013,.111,.010),
-               (1.570,.015,.113,.019),(1.552,.022,.115,.030),
-               (1.542,.023,.114,.025),(1.536,.016,.111,.008)]
-    nose_vertices=[]
-    for y,width,z,projection in nose_rows:
-        for i in range(7):
-            u=i/3-1
-            nose_vertices.append((u*width,y,z+projection*max(0,1-u*u)**.65))
-    nose_faces=[(row*7+i,(row+1)*7+i,(row+1)*7+i+1,row*7+i+1)
-                for row in range(len(nose_rows)-1) for i in range(6)]
-    nose=panel('Sculpted nose bridge',nose_vertices,nose_faces,skin,'Head')
-    for face in nose.data.polygons: face.use_smooth=True
-    for side in (-1,1):
-        rod('Mouth line',(0,1.511,.104),(side*.032,1.514,.098),.0027,'lip','Jaw',vertices=6)
-        rod('Cheek plane',(side*.080,1.555,.092),(side*.102,1.542,.076),.002,skin,'Head',vertices=6)
-    # A partial scalp cap leaves a clean brow line instead of covering the expressive face.
-    verts = [(0, 1.761, -.012)]
-    hair_segments, hair_rows = 32, 8
-    for row in range(1,hair_rows+1):
-        for j in range(hair_segments):
-            a = j*math.tau/hair_segments
-            # A graduated hairline follows temples and ears, rather than a
-            # hard step from the forehead to a flat, helmet-like back edge.
-            front = smoothstep((math.cos(a)+.15)/.85)
-            edge = 1.83-.64*front+.045*math.sin(3*a+.3)
-            phi = row/hair_rows*edge
-            verts.append((math.sin(a)*math.sin(phi)*.151,1.57+math.cos(phi)*.198,
-                          -.012+math.cos(a)*math.sin(phi)*.139))
-    faces = [(0,1+j,1+(j+1)%hair_segments) for j in range(hair_segments)]
-    for row in range(hair_rows-1):
-        for j in range(hair_segments):
-            a = 1+row*hair_segments+j
-            b = 1+row*hair_segments+(j+1)%hair_segments
-            faces.append((a,a+hair_segments,b+hair_segments,b))
-    scalp=panel('Sculpted hair cap',verts,faces,hair,'Head')
-    for face in scalp.data.polygons: face.use_smooth=True
-    for i in range(6):
-        lock = ellipsoid('Swept hair lock', (-.105+i*.04, 1.725-abs(i-2)*.012, .025), (.049, .055, .10), hair, 'Head', segments=10, rings=6)
-        lock.rotation_euler.y = -.4
-    for side, suffix in [(-1, 'L'), (1, 'R')]:
-        upper = 'UpperArm.'+suffix
-        lower = 'Forearm.'+suffix
-        hand = 'Hand.'+suffix
-        tailored_sleeve(side,suffix,coat,preserve_elbow=role=='detective')
-        cuff_width = DETECTIVE_SLEEVE_WIDTH if role == 'detective' else 1
-        rod('Tailored cuff '+suffix,arm_point((side*.326,.946,.043),role),arm_point((side*.327,.909,.05),role),.048*cuff_width,coat,lower,tip=.046*cuff_width)
-        box('Cuff button '+suffix,arm_point((side*.327,.931,.047+.050*cuff_width),role),(.012,.013,.007),'brass',.002,lower)
-        glove='ink' if role in ('detective','security') else 'cream' if role=='scientist' else skin
-        ellipsoid('Hand '+suffix,glove_point((side*.332,.868,.055),role),(.039,.065,.026),glove,hand)
-        thumb=ellipsoid('Thumb '+suffix,glove_point((side*.298,.882,.076),role),(.017,.037,.017),glove,hand)
-        thumb.rotation_euler.y=side*.32
-        for i in range(3):
-            rod('Finger seam',glove_point((side*.317+i*.010,.835,.078),role),glove_point((side*.317+i*.010,.863,.081),role),.0013,'wear' if glove!=skin else 'lip',hand,vertices=4)
-        tailored_leg(side, suffix)
-        tailored_boot(side,suffix)
-    box('Belt', (0, 1.012, .124), (.345, .041, .027), 'ink', .007, 'Hips')
-    box('Belt buckle', (0, 1.012, .144), (.055, .045, .016), 'brass', .005, 'Hips')
-    for side in (-1, 1):
-        cloth_panel('Folded lapel', [(side*.045,1.39,.105),(side*.16,1.35,.124),
-                    (side*.11,1.20,.133),(side*.02,1.29,.14),(side*.075,1.326,.148)],
-                    [(0,1,4),(1,2,4),(2,3,4),(3,0,4)], 'navy' if role!='security' else 'cream')
-    if role == 'detective':
-        for side, suffix in [(-1,'L'), (1,'R')]:
-            trench_skirt(side,suffix,coat)
-            box('Welt coat pocket',(side*.151,1.112,.130),(.086,.018,.010),'navy',.004,'Spine')
-            cloth_panel('Storm collar',[(side*.02,1.42,.047),(side*.087,1.436,-.004),(side*.167,1.387,.107),(side*.077,1.316,.142)],[(0,1,2,3)],'navy')
-        for side in (-1,1):
-            cloth_panel('Shirt collar point',[(side*.020,1.411,.084),(side*.068,1.373,.116),
-                        (side*.046,1.346,.149),(side*.014,1.372,.143)],[(0,1,2,3)],'paper')
-        for y in (1.25,1.17,1.095):
-            for x in (-.065,.065):
-                ellipsoid('Horn coat button',(x,y,.129),(.009,.009,.006),'brass','Spine',segments=8,rings=4)
-        # Hang the notebook flat at the back of the belt, clear of the arm
-        # swing corridor instead of protruding directly into the right elbow.
-        box('Leather notebook',(.105,1.055,-.17),(.12,.18,.062),'wood',.012,'Hips')
-        for x in (-.018,.018):
-            box('Storm flap seam',(x,1.32,-.131),(.010,.105,.008),'navy',.002,'Spine')
-        # Separate the collar, knot and draped tail in depth; coplanar layers
-        # previously produced jagged holes when the chest turned in the light.
-        cloth_panel('Amber scarf tail',[(-.022,1.354,.153),(.022,1.354,.153),
-                    (.028,1.303,.157),(.016,1.225,.150),(-.020,1.244,.150),(-.028,1.308,.157)],
-                    [(0,1,2,5),(5,2,3,4)],'amber')
-        # A loosely tied knot sits below the hand's path into the chin pose.
-        ellipsoid('Scarf knot',(0,1.354,.153),(.025,.018,.013),'amber','Spine',segments=16,rings=8)
-        for side in (-1, 1):
-            rod('Shoulder seam', (side*.17,1.396,0), (side*.28,1.361,0), .005, 'navy', 'Spine')
-        brim=rod('Fedora felt brim',(0,1.731,0),(0,1.748,0),.182,'coat-noir','Head',vertices=48)
-        for face in brim.data.polygons:
-            face.use_smooth=len(face.vertices)==4
-        brim.scale.x=1.13; brim.scale.y=.95
-        body_shell('Pinched fedora crown',[(1.747,.144,.130,-.006),(1.784,.140,.126,-.006),(1.833,.116,.111,-.009),
-                                         (1.819,.077,.058,-.009),(1.800,.013,.049,-.009)],'coat-noir','Head',segments=32)
-        body_shell('Fedora grosgrain band',[(1.754,.147,.132,-.006),(1.774,.145,.131,-.006)],'navy','Head',segments=32)
-        box('Hat band pin',(-.127,1.766,.063),(.026,.012,.012),'brass',.002,'Head')
-        for i in range(16):
-            a,b = i*math.tau/16,(i+1)*math.tau/16
-            rod('Field lens rim',(-.130+.05*math.cos(a),1.04+.05*math.sin(a),.162),(-.130+.05*math.cos(b),1.04+.05*math.sin(b),.162),.004,'brass','Hips',vertices=6)
-        rod('Field lens handle',(-.160,.997,.162),(-.202,.940,.162),.009,'brass','Hips')
-    elif role == 'witness':
-        ellipsoid('Asymmetric bun', (.115, 1.71, -.105), (.103,.108,.10), hair, 'Head')
-        rod('Hair clasp', (.112,1.64,-.155), (.194,1.73,-.084), .018, 'amber', 'Head')
-        for side in (-1,1):
-            ellipsoid('Earring', (side*.16,1.519,.015), (.013,.025,.012), 'brass', 'Head', segments=10, rings=6)
-        box('Blouse inset', (0,1.31,.139), (.071,.16,.02), 'cream', .007, 'Spine')
-        rod('Necklace', (-.035,1.391,.105), (0,1.343,.155), .006, 'brass', 'Spine')
-        rod('Necklace', (0,1.343,.155), (.035,1.391,.105), .006, 'brass', 'Spine')
-        box('Assistant badge', (.13,1.27,.136), (.038,.053,.010), 'paper', .006, 'Spine')
-        rod('Satchel strap', (-.17,1.36,.142), (.19,1.045,.141), .011, 'wood', 'Spine')
-        box('Data satchel', (.225,.98,.017), (.08,.19,.17), 'cream', .035, 'Hips')
-    elif role == 'security':
-        box('Protective vest', (0,1.223,.11), (.32,.27,.078), 'navy', .04, 'Spine')
-        for side in (-1,1):
-            box('Vest piping', (side*.12,1.22,.155), (.010,.21,.008), 'cream', .004, 'Spine')
-            box('Uniform epaulette',(side*.237,1.38,.002),(.091,.012,.077),'navy',.006,'UpperArm.'+('L' if side<0 else 'R'))
-        box('Security badge', (-.071,1.27,.161), (.054,.061,.019), 'brass', .009, 'Spine')
-        box('Duty radio', (.21,1.048,.028), (.063,.13,.075), 'ink', .012, 'Hips')
-        rod('Radio antenna', (.22,1.11,.028), (.22,1.20,.028), .007, 'ink', 'Hips')
-        ellipsoid('Earpiece', (-.17,1.579,.0), (.025,.033,.026), 'ink', 'Head')
-        rod('Microphone', (-.17,1.56,.015), (-.095,1.516,.13), .006, 'brass', 'Head')
-    else:
-        for side, suffix in [(-1,'L'), (1,'R')]:
-            trench_skirt(side,suffix,'paper',hem=.69)
-            box('Lab pocket', (side*.145,1.11,.137), (.061,.065,.012), 'cream', .007, 'Spine')
-            for i in range(2):
-                rod('Pocket pen', (side*.14+i*.016,1.13,.148), (side*.14+i*.016,1.19,.148), .006, 'cyan' if i else 'amber', 'Spine', vertices=6)
-            for a,b in [((side*.023,1.616,.144),(side*.098,1.616,.133)),((side*.023,1.565,.144),(side*.098,1.565,.133)),((side*.023,1.565,.144),(side*.023,1.616,.144)),((side*.098,1.565,.133),(side*.098,1.616,.133))]:
-                rod('Spectacle rim', a,b,.0045,'ink','Head',vertices=6)
-        rod('Spectacle bridge', (-.023,1.601,.146), (.023,1.601,.146), .004,'ink','Head',vertices=6)
-        for side in (-1,1):
-            lock = ellipsoid('Silver side tuft', (side*.147,1.67,-.029), (.05,.09,.097), hair, 'Head', segments=10, rings=6)
-            lock.rotation_euler.y = side*.45
-        box('Research ID', (-.095,1.275,.145), (.042,.065,.01), 'paper', .004, 'Spine')
-    refine_head_proportions(role)
+    build_cast_member(globals(),role)
     mesh = join_meshes(role+'_skinned_mesh')
+    paint_occlusion(mesh)
     rig = make_rig(role, mesh)
     make_animations(rig)
     scene.frame_set(0)
@@ -997,9 +649,10 @@ def make_character(role):
     rig.select_set(True)
     bpy.context.view_layer.objects.active = rig
     bpy.ops.export_scene.gltf(filepath=str(OUT/(role+'.glb')), export_format='GLB', use_selection=True, use_active_scene=True,
-        export_yup=True, export_animations=True, export_animation_mode='NLA_TRACKS',
+        export_yup=True, export_texcoords=False, export_vertex_color='ACTIVE', export_animations=True, export_animation_mode='NLA_TRACKS',
         export_skins=True, export_force_sampling=True, export_frame_range=False,
         export_cameras=False, export_lights=False)
+    pack_paint(OUT/(role+'.glb'))
     return scene, mesh, rig
 
 
@@ -1019,21 +672,110 @@ def make_rig(role, mesh):
     bone('Root',(0,0,0),(0,.15,0))
     bone('Hips',(0,.96,0),(0,1.08,0),'Root')
     bone('Spine',(0,1.05,0),(0,1.4,0),'Hips')
-    bone('Head',(0,1.4,0),(0,1.73,0),'Spine')
-    bone('Jaw',(0,1.5416,.0968),(0,1.5206,.1232),'Head')
+    # Retain the original Spine pivot and leg hierarchy. The upper torso,
+    # shoulder girdle and neck now articulate independently above that base.
+    bone('Chest',(0,1.20,0),(0,1.395,0),'Spine')
+    bone('Neck',(0,1.375,0),(0,1.46,0),'Chest')
+    bone('Head',(0,1.4,0),(0,1.73,0),'Neck')
+    bone('Jaw',(0,1.55,.009),(0,1.492,.085),'Head')
+    bone('Eyelids',(0,1.598,.088),(0,1.617,.088),'Head')
+    if role == 'detective':
+        # The dark upper lid keeps its thickness across the entire blink.
+        bone('UpperLids',(0,1.604,.09),(0,1.615,.09),'Head')
     for side,suffix in [(-1,'L'),(1,'R')]:
-        bone('UpperArm.'+suffix,arm_point((side*.24,1.35,0),role),arm_point((side*.308,1.11,.012),role),'Spine')
+        if role == 'detective':
+            # The iris and its catchlight travel inside the closing aperture.
+            # Upright controls use the same local axes on both sides.
+            for label, x, y, z, parent in [
+                ('Iris', .0325, 1.598, .086, 'Eyelids'),
+                ('Brow', .034, 1.617, .091, 'Head'),
+                ('LipCorner', .022, 1.528, .095, 'Head'),
+            ]:
+                bone(label+'.'+suffix,(side*x,y,z),(side*x,y+.009,z),parent)
+        bone('Clavicle.'+suffix,(side*.035,1.36,0),arm_point((side*.24,1.35,0),role),'Chest')
+        bone('UpperArm.'+suffix,arm_point((side*.24,1.35,0),role),arm_point((side*.308,1.11,.012),role),'Clavicle.'+suffix)
         bone('Forearm.'+suffix,arm_point((side*.308,1.11,.012),role),arm_point((side*.327,.923,.047),role),'UpperArm.'+suffix)
         if role == 'detective':
             bone('Elbow.'+suffix,arm_point((side*.308,1.11,.012),role),arm_point((side*.314,1.05,.023),role),'UpperArm.'+suffix)
         bone('Hand.'+suffix,glove_point((side*.327,.923,.047),role),glove_point((side*.332,.83,.06),role),'Forearm.'+suffix)
+        if role == 'detective':
+            # Upright local Z rotation closes the four fingers into the palm.
+            x,y,z = glove_point((side*.327,.923,.047),role)
+            bone('Fingers.'+suffix,(x,y-.074,z+.012),(x,y-.048,z+.012),'Hand.'+suffix)
         bone('Thigh.'+suffix,(side*.112,HIP_Y,0),(side*.112,KNEE_Y,KNEE_FORWARD),'Hips')
         shin = bone('Shin.'+suffix,(side*.112,KNEE_Y,KNEE_FORWARD),(side*.112,ANKLE_Y,0),'Thigh.'+suffix)
         shin.use_connect = True
         foot = bone('Foot.'+suffix,(side*.112,ANKLE_Y,0),(side*.112,.07,.17),'Shin.'+suffix)
         foot.use_connect = True
         bone('Coat.'+suffix,(side*.11,1.04,0),(side*.13,.65,0),'Hips')
+        if role in ('detective','scientist'):
+            bone('CoatTip.'+suffix,(side*.125,.835,0),(side*.14,.62,0),'Coat.'+suffix)
+    if role == 'detective':
+        bone('Scarf',(0,1.354,.153),(0,1.235,.151),'Chest')
     bpy.ops.object.mode_set(mode='OBJECT')
+
+    # Redistribute the real joined surface, including procedural seams and
+    # accessories, rather than exporting extra joints with no skin influence.
+    # Existing leg, foot and elbow weights remain untouched.
+    groups = {group.name:group for group in mesh.vertex_groups}
+    new_names = ['Chest','Neck','Clavicle.L','Clavicle.R']
+    if role in ('detective','scientist'): new_names += ['CoatTip.L','CoatTip.R']
+    if role == 'detective': new_names.append('Scarf')
+    for name in new_names:
+        groups[name] = mesh.vertex_groups.new(name=name)
+    group_names = {group.index:group.name for group in mesh.vertex_groups}
+    amber_vertices = set()
+    if role == 'detective':
+        for polygon in mesh.data.polygons:
+            if mesh.data.materials[polygon.material_index].name == 'amber':
+                amber_vertices.update(polygon.vertices)
+    for vertex in mesh.data.vertices:
+        weights = {group_names[item.group]:item.weight for item in vertex.groups}
+        original = dict(weights)
+        point = mesh.matrix_world @ vertex.co
+        x, height, forward = point.x, point.z, -point.y
+        suffix = 'L' if x < 0 else 'R'
+        if 'Spine' in weights:
+            spine_weight = weights.pop('Spine')
+            chest_share = smoothstep((height-1.14)/.20)
+            shoulder_share = .85*smoothstep((abs(x)-.14)/.10)*smoothstep((height-1.27)/.10)
+            weights['Spine'] = spine_weight*(1-chest_share)
+            weights['Chest'] = spine_weight*chest_share*(1-shoulder_share)
+            weights['Clavicle.'+suffix] = spine_weight*chest_share*shoulder_share
+            if vertex.index in amber_vertices and abs(x)<.065 and forward>.12:
+                # Keep the knot attached while the draped end can follow the
+                # chest with a delayed flex, rather than moving as one slab.
+                scarf_share = smoothstep((1.352-height)/.10)
+                weights['Scarf'] = spine_weight*scarf_share
+                for name in ('Spine','Chest','Clavicle.'+suffix):
+                    weights[name] *= 1-scarf_share
+        upper = 'UpperArm.'+suffix
+        if upper in weights:
+            shoulder_share = .24*smoothstep((height-1.28)/.10)
+            amount = weights[upper]*shoulder_share
+            weights[upper] -= amount
+            weights['Clavicle.'+suffix] = weights.get('Clavicle.'+suffix,0)+amount
+        if 'Head' in weights and height<1.47 and abs(x)<.075:
+            neck_share = 1-smoothstep((height-1.39)/.08)
+            amount = weights['Head']*neck_share
+            weights['Head'] -= amount
+            weights['Neck'] = amount
+        coat = 'Coat.'+suffix
+        if 'CoatTip.'+suffix in groups and coat in weights:
+            tip_share = smoothstep((.88-height)/.17)
+            amount = weights[coat]*tip_share
+            weights[coat] -= amount
+            weights['CoatTip.'+suffix] = amount
+        # glTF's portable skin path uses four normalized influences. Any
+        # negligible seam contribution is dropped before export, not by the
+        # exporter independently on neighboring vertices.
+        weights = dict(sorted(((name,weight) for name,weight in weights.items() if weight>1e-6),
+                              key=lambda item:item[1],reverse=True)[:4])
+        total = sum(weights.values())
+        for name in original:
+            groups[name].remove([vertex.index])
+        for name,weight in weights.items():
+            groups[name].add([vertex.index],weight/total,'REPLACE')
     mesh.parent = rig
     mod = mesh.modifiers.new('Original character skin', 'ARMATURE')
     mod.object = rig
@@ -1164,7 +906,7 @@ def solve_thinking_arm(rig):
     # The head mesh is already scaled to adult proportions. Aim the wrist so
     # the fingertips stop just below the chin. Keep the wrist in front of
     # the collar so the full sleeve cuff has space behind the hand.
-    wrist = head_transform @ Vector(xyz((.052,1.417,.174)))
+    wrist = head_transform @ Vector(xyz((.054,1.386,.224)))
     delta = wrist-shoulder
     a, b, distance = upper.bone.length, lower.bone.length, delta.length
     assert abs(a-b) < distance < a+b, 'Thinking hand target must remain within arm reach'
@@ -1275,7 +1017,10 @@ def make_animations(rig):
                 p['Head'].rotation_euler.y = -.015*math.sin(phase)
                 p['Head'].rotation_euler.x = head_lean-WALK_PELVIS_PITCH-chest_pitch
             elif clip == 'Talk':
-                p['UpperArm.L'].rotation_euler.x = -.08
+                p['UpperArm.L'].rotation_euler.x = -.038
+                p['UpperArm.L'].rotation_euler.z = -.032
+                p['Forearm.L'].rotation_euler.x = -.086
+                p['Forearm.L'].rotation_euler.z = -.054
                 p['Spine'].rotation_euler.y = .025*math.sin(phase-.25)
                 if role == 'detective':
                     # Hold a listening/thinking pose throughout the loop;
@@ -1296,8 +1041,59 @@ def make_animations(rig):
                 p['Spine'].rotation_euler.x = math.sin(phase)*.018
                 attention = {'detective':.028, 'witness':.045, 'security':.065, 'scientist':.020}[rig.name.split('_')[0]]
                 p['Head'].rotation_euler.y = math.sin(phase)*attention
-                p['UpperArm.L'].rotation_euler.z = math.sin(phase)*.012
-                p['UpperArm.R'].rotation_euler.z = -math.sin(phase)*.012
+                # A soft elbow and a slight inward wrist angle let the arms
+                # rest beside the trunk. The two sides breathe out of phase.
+                for side,suffix in [(-1,'L'),(1,'R')]:
+                    wave=math.sin(phase+side*.3)
+                    p['UpperArm.'+suffix].rotation_euler.z=side*(.038-.009*wave)
+                    p['UpperArm.'+suffix].rotation_euler.x=.033+.013*side+.006*wave
+                    p['Forearm.'+suffix].rotation_euler.z=side*(.072+.007*wave)
+                    p['Forearm.'+suffix].rotation_euler.x=-.121+.024*side+.012*wave
+                    p['Hand.'+suffix].rotation_euler.y=side*(.14+.018*wave)
+                    p['Hand.'+suffix].rotation_euler.z=-side*.032
+            # Keep the authored gaze in world space while real chest/neck
+            # joints absorb the upper-body counterrotation. These additions
+            # never change Hips or the planted leg targets, so the original
+            # contact, pelvis rise and ankle IK remain exactly authoritative.
+            bpy.context.view_layer.update()
+            head_rotation = p['Head'].matrix.to_quaternion()
+            if clip == 'Walk':
+                p['Chest'].rotation_euler.x = .004*math.sin(phase*2-.55)
+                p['Chest'].rotation_euler.y = -.018*math.sin(phase-.30)
+                p['Chest'].rotation_euler.z = -.006*math.sin(phase+.12)
+                p['Neck'].rotation_euler.x = -.003*math.sin(phase*2-.72)
+                p['Neck'].rotation_euler.y = .011*math.sin(phase-.48)
+                p['Neck'].rotation_euler.z = .004*math.sin(phase-.15)
+                for side,suffix in [(-1,'L'),(1,'R')]:
+                    arm_phase = phase+(0 if suffix=='L' else math.pi)
+                    # Clavicles lead the upper arms; wrist and cloth lag the
+                    # primary swing. Small amplitudes keep a relaxed shoulder
+                    # line and the free arm outside the coat's sweep volume.
+                    p['Clavicle.'+suffix].rotation_euler.x = .012*math.sin(arm_phase-.12)
+                    p['Clavicle.'+suffix].rotation_euler.y = side*.009*math.cos(arm_phase-.28)
+                    p['Clavicle.'+suffix].rotation_euler.z = side*.010*math.sin(arm_phase-.30)
+                    p['Hand.'+suffix].rotation_euler.y = side*.016*math.sin(arm_phase-.72)
+                    p['Hand.'+suffix].rotation_euler.z = side*.009*math.cos(arm_phase-.85)
+                    tip = p.get('CoatTip.'+suffix)
+                    if tip:
+                        tip.rotation_euler.x = .024*math.sin(arm_phase-.78)
+                        tip.rotation_euler.z = side*.012*math.sin(phase*2-.95)
+                if role == 'detective':
+                    p['Scarf'].rotation_euler.x = -.012+.030*math.sin(phase*2-.9)
+                    p['Scarf'].rotation_euler.z = .035*math.sin(phase-.65)
+            elif clip == 'Idle':
+                # A quiet breathing wave spreads across the sternum and
+                # shoulders; no added pelvis/head bob is introduced.
+                p['Chest'].rotation_euler.x = .0035*math.sin(phase-.25)
+                p['Neck'].rotation_euler.x = -.0025*math.sin(phase-.40)
+                for side,suffix in [(-1,'L'),(1,'R')]:
+                    p['Clavicle.'+suffix].rotation_euler.z = side*.004*math.sin(phase-.35)
+            # Talking retains the proven shoulder, sleeve and hand-under-chin
+            # pose: Chest and Clavicle are neutral throughout that clip.
+            if clip != 'Talk':
+                bpy.context.view_layer.update()
+                p['Head'].matrix = Matrix.LocRotScale(p['Head'].matrix.translation,head_rotation,Vector((1,1,1)))
+                bpy.context.view_layer.update()
             if clip != 'Walk':
                 # Stand on the same planted soles with relaxed, nearly straight knees.
                 # The bent bind pose gives the walking IK reach; it is not the idle pose.
@@ -1305,6 +1101,18 @@ def make_animations(rig):
                 bpy.context.view_layer.update()
                 for side,suffix in [(-1,'L'),(1,'R')]:
                     solve_leg(rig,side,suffix,STANCE/2)
+            # Quick close, slower opening. Keep the rest pose neutral and
+            # the blink out of the distance-driven walk cycle.
+            blink_time = {'detective':1.44,'security':.78,'witness':1.20,'scientist':1.66}[role]
+            dt = frame/FPS - (blink_time if clip == 'Idle' else 1.88-blink_time)
+            aperture = smoothstep(abs(dt)/(.056 if dt<0 else .102))
+            p['Eyelids'].scale.y = 1. if clip == 'Walk' else .09+.91*aperture
+            if role == 'detective':
+                shut = 1-p['Eyelids'].scale.y
+                p['UpperLids'].location.y = -.0083*shut
+                p['Eyelids'].location.y = -.0021*shut
+                p['Eyelids'].location.z = -.006*smoothstep((shut-.70)/.18)
+            p['Eyelids'].keyframe_insert('scale',frame=frame,group='Eyelids')
             preserve_elbow_volume(rig)
             for bone in rig.pose.bones:
                 bone.keyframe_insert('rotation_quaternion' if bone.name in leg_names else 'rotation_euler', frame=frame, group=bone.name)
@@ -1479,7 +1287,13 @@ for name in ['detective','witness','security','scientist']:
         'gait':{'stance':STANCE,'heelEnd':.10,'toeStart':.40,'swingLift':WALK_SWING_CLEARANCE,'pelvisRise':WALK_HIP_RISE},
         'forward':'+Z','feetY':0}
     if name == 'detective':
-        manifest['characters'][name]['animationNotes'] += ' Arms lengthened 12% below the shoulder with 12% fuller sleeves and a 0.38-radian delayed walking swing; steady 8-degree downward gaze. Outward arm clearance, rear-mounted notebook and inset field lens preserve the full swing. Talk holds a right-hand-under-chin thinking pose with head-following arm IK and room for the sleeve and scarf; runtime eases the arm in and out over 0.5s.'
+        manifest['characters'][name]['animationNotes'] += ' Arms lengthened 12% below the shoulder with 12% fuller sleeves and a 0.38-radian delayed walking swing; steady 8-degree downward gaze. Fitted crossbody strap and rear leather satchel preserve the arm swing. Talk holds a right-hand-under-chin thinking pose with head-following arm IK and room for the sleeve and scarf; runtime eases the arm in and out over 0.5s.'
+    manifest['characters'][name]['animationNotes'] += ' Refined facial curves, layered hair, articulated fingers, shaped soles and a weighted eyelid blink in Idle and Talk. Weighted Chest, Neck and paired Clavicle joints share breathing and delayed walking counterrotation with stabilized gaze and wrist follow-through.'
+    if name in ('detective', 'scientist'):
+        manifest['characters'][name]['animationNotes'] += ' Paired weighted CoatTip joints add delayed hem flex.'
+    if name == 'detective':
+        manifest['characters'][name]['animationNotes'] += ' A separately weighted Scarf joint adds soft fabric follow-through.'
+        manifest['characters'][name]['animationNotes'] += ' A separate upper lid rim and paired iris, brow, lip corner and finger controls support field gaze, expression and relaxed hand motion independently of the exported gait cycle.'
 # Read actual exported data instead of estimating renderer budgets.
 sys.path.insert(0,str(Path(__file__).parent))
 from validate_assets import inspect_glb

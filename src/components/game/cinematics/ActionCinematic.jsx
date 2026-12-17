@@ -59,7 +59,7 @@ function HoloAgent({ color, position = [0, 0, 0], scale = 1, active = false, pha
   }, [gltf.scene, color]);
   useEffect(() => { model.traverse(node => { if (node instanceof THREE.Mesh) node.castShadow = quality === 'high'; }); }, [model, quality]);
   const animation = useMemo(() => createAvatarAnimation(new THREE.AnimationMixer(model), gltf.animations), [model, gltf.animations]);
-  useFrame((_, delta) => updateAvatarAnimation(animation, delta, { talking: active && phase === 'action', reducedMotion: !motionEnabled }));
+  useFrame((_, delta) => updateAvatarAnimation(animation, delta, { talking: active && phase === 'action', reducedMotion: !motionEnabled }), -.5);
   useEffect(() => {
     cancelDeferredDispose(model);
     return () => deferDispose(model, () => {
@@ -70,7 +70,7 @@ function HoloAgent({ color, position = [0, 0, 0], scale = 1, active = false, pha
       });
     });
   }, [model, animation]);
-  return <group position={position} scale={scale} rotation={[0, .35, 0]} dispose={null}><FootShadow position={[0, 0, 0]} /><primitive object={model} dispose={null} /></group>;
+  return <group position={position} scale={scale} rotation={[0, .35, 0]} dispose={null}><FootShadow model={model} /><primitive object={model} dispose={null} /></group>;
 }
 
 /** @param {{ template: string, accent: string }} props */

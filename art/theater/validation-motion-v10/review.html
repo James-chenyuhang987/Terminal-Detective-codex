@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>终端侦探 · 动作回放</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#eef4f8;background:#080f16;font:15px/1.55 "PingFang SC",system-ui,sans-serif}
+main{width:min(1100px,calc(100% - 52px),max(680px, (100dvh - 252px) * 16/9));margin:0 auto;padding:20px 0 30px}
+header,nav,.row,footer{display:flex;align-items:center;gap:8px}
+header,footer{justify-content:space-between;gap:14px;flex-wrap:wrap}
+h1{font-size:19px;letter-spacing:2px;margin:0;display:flex;align-items:center;gap:14px}
+h1::before{content:"";height:18px;width:4px;background:#f66857;box-shadow:7px 0 #f66857;transform:skew(-22deg);margin-right:5px}
+small,output{font:500 13px/1.4 ui-monospace,monospace;color:#9cb8cc;letter-spacing:.5px}
+button,select,a{font:inherit;color:#c8d9e3;border:1px solid #2d4152;border-radius:5px;background:#101d29;padding:7px 13px;cursor:pointer;text-decoration:none}
+button:hover,a:hover,select:hover{border-color:#78c8d2;color:white}button[aria-pressed=true]{color:#88f4f2;border-color:#3ba2aa;background:#10333b}
+:focus-visible{outline:2px solid #ffcd88;outline-offset:3px}
+video{background:#0c151e;display:block;width:100%;aspect-ratio:16/9;cursor:pointer;margin-top:16px}
+#track{width:100%;cursor:pointer;accent-color:#58e4e4;display:block;margin:6px 0 11px}
+.row{flex-wrap:wrap}#toggle{background:#68e6e6;color:#0d2129;font-weight:650;border-color:transparent;min-width:84px}
+#counter{margin-left:auto;color:#e1edf3;white-space:nowrap}
+#parts{margin:17px 0 14px;padding-top:15px;border-top:1px solid #23313e;gap:5px;display:flex;flex-wrap:wrap}
+#parts button{flex:1;white-space:nowrap;font-size:14px;padding:7px 10px}
+footer{font-size:13px;color:#97adbc}footer a{font-size:13px;background:none;padding:0;border:0;color:#82d8de}
+#info{color:#fec77a}#error{color:#ff977e}
+@media(max-width:760px){main{width:calc(100% - 24px);padding:14px 0}h1{font-size:17px}button,select{padding:8px 10px;font-size:14px}#toggle{min-width:68px}#counter{font-size:12px}#parts button{flex:1 1 27%}.keys{display:none}}
+</style>
+<main>
+  <header>
+    <h1>终端侦探 · 动作回放 <small>V10</small></h1>
+    <nav aria-label="视频"><button id="compare">动作对比</button><button id="field">案发现场</button></nav>
+  </header>
+  <video playsinline muted preload="auto" aria-label="侦探移动演示"></video>
+  <input id="track" aria-label="定位帧" type="range" min="0" value="0" step="1">
+  <div class="row">
+    <button id="toggle">播放</button>
+    <button id="prev">上一帧</button><button id="next">下一帧</button>
+    <select id="rate" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select>
+    <output id="counter"></output>
+  </div>
+  <nav id="parts" aria-label="按动作定位"></nav>
+  <footer><span id="info"></span><span class="keys">空格播放或暂停　← → 逐帧查看</span><a id="open">打开原视频 ↗</a></footer>
+  <p id="error" role="status"></p>
+</main>
+<script>
+const clips = {
+  compare: {file:'comparison.mp4',fps:60,count:826,info:'两侧输入相同，慢放片段在画面右下角标注。',parts:[
+    [0,'起步'],[152,'行走'],[222,'加速奔跑'],[316,'急停'],[376,'调查慢走'],[454,'直角转向'],[512,'反向折返'],[608,'斜向加速'],[694,'短停再起步']]},
+  field: {file:'field.mp4',fps:30,count:242,info:'首案数据中心 · 本地离线回放',parts:[
+    [0,'现场'],[17,'前进'],[47,'斜行'],[59,'左转'],[72,'停步'],[86,'折返'],[96,'奔跑'],[131,'勘查慢走'],[181,'靠近收据']]}
+};
+const el = id=>document.getElementById(id);
+const video = document.querySelector('video');
+let clip, frame=0, tick=0;
+function paint(current) {
+  frame = Math.max(0,Math.min(clip.count-1,current));
+  el('track').value = frame;
+  el('counter').textContent = (frame+1)+' / '+clip.count+' 帧';
+  Array.from(el('parts').children).forEach((button,index)=>{
+    const start=clip.parts[index][0], end=clip.parts[index+1]?.[0]??clip.count;
+    button.setAttribute('aria-pressed',String(frame>=start && frame<end));
+  });
+}
+function seek(current) {
+  paint(current);
+  video.currentTime=(frame+.3)/clip.fps;
+}
+function step(direction) {
+  video.pause();
+  seek(frame+direction);
+}
+function select(name) {
+  video.pause();
+  clip=clips[name];
+  for(const id in clips) el(id).setAttribute('aria-pressed',String(id===name));
+  video.src=clip.file;
+  video.playbackRate=Number(el('rate').value);
+  el('track').max=clip.count-1;
+  el('info').textContent=clip.info;
+  el('open').href=clip.file;
+  el('error').textContent='';
+  el('parts').replaceChildren(...clip.parts.map(([at,title])=>{
+    const button=document.createElement('button');
+    button.textContent=title;
+    button.onclick=()=>seek(at);
+    return button;
+  }));
+  paint(0);
+}
+function toggle() {
+  if (!video.paused) return video.pause();
+  if (frame===clip.count-1) seek(0);
+  video.play().catch(error=>{ if(error.name!=='AbortError') el('error').textContent='无法播放，请打开原视频查看。'; });
+}
+function follow() {
+  const index=Math.floor(video.currentTime*clip.fps+.00001);
+  if (!video.seeking && index!==frame) paint(index);
+  if (!video.paused) tick=requestAnimationFrame(follow);
+}
+video.onplay=()=>{el('toggle').textContent='暂停';cancelAnimationFrame(tick);follow()};
+video.onpause=()=>{el('toggle').textContent='播放';cancelAnimationFrame(tick)};
+video.onended=()=>paint(clip.count-1);
+video.onerror=()=>{el('error').textContent='请将本页与 comparison.mp4 和 field.mp4 保存在同一目录。'};
+video.onclick=el('toggle').onclick=toggle;
+el('track').oninput=event=>{video.pause();seek(Number(event.target.value))};
+el('rate').onchange=event=>{video.playbackRate=Number(event.target.value)};
+el('prev').onclick=()=>step(-1);
+el('next').onclick=()=>step(1);
+for (const key in clips) el(key).onclick=()=>select(key);
+document.addEventListener('keydown',event=>{
+  if (event.altKey||event.ctrlKey||event.metaKey||event.target.matches('select,input')) return;
+  if (event.code==='Space') toggle();
+  else if (event.code==='ArrowRight') step(1);
+  else if (event.code==='ArrowLeft') step(-1);
+  else return;
+  event.preventDefault();
+});
+select('compare');
+</script>
+</html>

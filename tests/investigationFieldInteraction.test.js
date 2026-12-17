@@ -646,6 +646,64 @@ test('completed objects keep free preliminary reviews and present their findings
   }
 });
 
+test('the scene opens free observation first and requires an explicit choice before requesting or spending a quote', async () => {
+  for (const lang of ['zh', 'en']) {
+    const { props } = fixtures();
+    const [first, second] = props.investigation.targets.filter(item => item.zone_id === props.gameState.current_zone);
+    first.available = true;
+    second.available = true;
+    props.theaterView = 'scene';
+    props.targetId = first.target_id;
+    const commands = [];
+    const card = { label: 'PUBLIC_METHOD', option_id: 'offer-one', ap_cost: 1, stamina_cost: 10, available: true, risk_level: 'low' };
+    props.onCommand = async command => {
+      commands.push(command);
+      return { result: { packs: { [props.team[0].agent_id]: { cards: [card] } } } };
+    };
+    const app = harness(props, lang);
+    const observe = lang === 'zh' ? '观察物件 · 免费' : 'Observe · Free';
+    const verify = lang === 'zh' ? '选择核验方案' : 'Verification options';
+    const view = app.render();
+    assert.equal(button(view, observe).props['aria-pressed'], true);
+    assert.ok(label(view).includes(localizedInvestigationText(first.observation, lang)));
+    assert.equal(label(view).includes(card.label), false);
+    assert.deepEqual(commands, []);
+    button(view, verify).props.onClick();
+    app.render();
+    await flush();
+    const options = app.render();
+    assert.equal(button(options, verify).props['aria-pressed'], true);
+    assert.match(label(button(options, card.label)), /1 AP.*−10%/);
+    assert.deepEqual(commands, [{ type: 'inspect_options', target_id: first.target_id }]);
+    props.gameState.action_points_left = 0;
+    assert.equal(button(app.render(), card.label).props.disabled, true);
+    props.targetId = second.target_id;
+    const switched = app.render();
+    assert.equal(button(switched, observe).props['aria-pressed'], true);
+    assert.equal(label(switched).includes(card.label), false);
+    second.available = false;
+    assert.equal(label(app.render()).includes(verify), false);
+    assert.equal(commands.length, 1);
+    app.unmount();
+  }
+});
+
+test('walking up to a door only shows routes, even with a previously selected object', () => {
+  const { props } = fixtures();
+  const target = props.investigation.targets.find(item => item.zone_id === props.gameState.current_zone);
+  props.theaterView = 'routes';
+  props.targetId = target.target_id;
+  const commands = [];
+  props.onCommand = async command => { commands.push(command); return { result: {} }; };
+  const app = harness(props);
+  const view = app.render();
+  assert.equal(descendants(view, node => node.props.className === 'td-field-routes').length, 1);
+  assert.equal(descendants(view, node => node.props.className === 'td-field-inspection').length, 0);
+  assert.equal(descendants(view, node => node.props.className === 'td-field-objects').length, 0);
+  assert.deepEqual(commands, []);
+  app.unmount();
+});
+
 test('legacy inspection views do not promise preliminary findings or fee credits', () => {
   const { props } = fixtures();
   delete props.investigation.inspection_revision;

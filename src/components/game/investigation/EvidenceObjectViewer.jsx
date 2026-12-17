@@ -25,8 +25,11 @@ export function ObjectObservation({ kind, targetId = '', completed = false, labe
   const [textOnly, setTextOnly] = useState(false);
   const [gpuFailed, setGpuFailed] = useState(false);
   const canvasRef = useRef(null);
+  const orbitRef = useRef(null);
   const viewerId = useId();
   const presentation = observationPresentation(targetId);
+  const flat = ['folded-receipt', 'particle-pallet', 'audio-fragments', 'resin-reference'].includes(presentation?.variant);
+  const pivot = flat ? .055 : .14;
   const assist = observationAssist(executor);
   const observationText = text(observation, lang);
   const earnedNotes = [...new Set((Array.isArray(expertNotes) ? expertNotes : [expertNotes]).map(note => text(note, lang)).filter(Boolean))];
@@ -53,13 +56,17 @@ export function ObjectObservation({ kind, targetId = '', completed = false, labe
     <div id={viewerId} className={`td-object-canvas${showText ? ' is-text-observation' : ''}`} aria-label={`${zh ? '物件观察' : 'Object view'} · ${label}`}>
       {showText ? <div className="td-observation-text-view">{gpuFailed ? <p role="status">{failureMessage}</p> : <strong>{zh ? '文字观察 · 免费' : 'Text observation · free'}</strong>}
         <p>{observationText || (zh ? '请阅读现场已公开的物件观察。' : 'Read the object observation published in the field desk.')}</p></div>
-        : <ObservationViewerBoundary fallback={fallback} onFailure={() => setGpuFailed(true)}><Canvas frameloop="demand" dpr={1} camera={{ position: [.85, .65, 1.05], fov: 40 }} fallback={fallback} onCreated={attachCanvas}>
-          <ambientLight intensity={1.4} /><directionalLight position={[3, 4, 2]} intensity={2.2} />
+        : <ObservationViewerBoundary fallback={fallback} onFailure={() => setGpuFailed(true)}><Canvas frameloop="demand" dpr={1} camera={{ position: flat ? [.48, .98, .89] : [.68, .52, 1.04], fov: 32 }} fallback={fallback} onCreated={attachCanvas}>
+          <hemisphereLight args={['#d4edff', '#a3acbb', 1.22]} />
+          <directionalLight color="#fff0d9" position={[3, 4, 2]} intensity={2.55} />
+          <directionalLight color="#6bd6ff" position={[-2, 1, -2]} intensity={1.65} />
           <Suspense fallback={null}><group rotation={[0, angle, 0]} scale={zoom}>
-            <InvestigationPropModel kind={kind} targetId={targetId} completed={completed} closeup />
-            <ObservationMarkers presentation={presentation} assist={assist} visible={annotated} />
+            <group position={[0, -pivot, 0]}>
+              <InvestigationPropModel kind={kind} targetId={targetId} completed={completed} closeup />
+              <ObservationMarkers presentation={presentation} assist={assist} visible={annotated} />
+            </group>
           </group></Suspense>
-          <OrbitControls enablePan={false} enableDamping={false} minDistance={.65} maxDistance={3} target={[0, .14, 0]} />
+          <OrbitControls ref={orbitRef} enablePan={false} enableDamping={false} minDistance={.65} maxDistance={3} />
         </Canvas></ObservationViewerBoundary>}
     </div>
     {!showText && <div className="td-object-view-controls" role="group" aria-label={zh ? '旋转与缩放物件' : 'Rotate and scale object'}>
@@ -67,7 +74,7 @@ export function ObjectObservation({ kind, targetId = '', completed = false, labe
       <button type="button" onClick={() => setAngle(value => value + Math.PI / 6)} aria-label={zh ? '向右旋转物件' : 'Rotate object right'}>↷</button>
       <button type="button" disabled={zoom >= 1.6} onClick={() => setZoom(value => Math.min(1.6, value + .15))} aria-label={zh ? '放大物件' : 'Enlarge object'}>＋</button>
       <button type="button" disabled={zoom <= .65} onClick={() => setZoom(value => Math.max(.65, value - .15))} aria-label={zh ? '缩小物件' : 'Shrink object'}>−</button>
-      <button type="button" onClick={() => { setAngle(0); setZoom(1); }}>{zh ? '重置角度' : 'Reset view'}</button>
+      <button type="button" onClick={() => { orbitRef.current?.reset(); setAngle(0); setZoom(1); }}>{zh ? '重置角度' : 'Reset view'}</button>
     </div>}
     <p className="td-observation-free">{zh ? '观察、标注与旋转免费；不会新增证据或改变核验费用。' : 'Viewing, annotations and rotation are free. They do not grant evidence or alter inspection costs.'}</p>
     {presentation && <section id={`${viewerId}-features`} className="td-observation-features" aria-label={zh ? '已公开的外观细节' : 'Published appearance details'}>
