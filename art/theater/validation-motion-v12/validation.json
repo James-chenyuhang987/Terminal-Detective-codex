@@ -1,0 +1,755 @@
+{
+  "date": "2026-12-17",
+  "revision": "V12",
+  "baseline": "V11 local working copy immediately before this revision",
+  "scope": "Detective only. Base clips in Blender, field arms and facial performance in the game.",
+  "visualReferences": [
+    "https://www.bilibili.com/video/BV1iZ421Y7aj/",
+    "https://genshin.hoyoverse.com/m/en/news/detail/103849"
+  ],
+  "source": {
+    "art/theater/terminal-detective-motion-v12.blend": {
+      "bytes": 3572776,
+      "sha256": "e276ca61064831730d90f2347a86a0c0c43fb4f01d22ea50403f76f4fadf66f4"
+    }
+  },
+  "reopenedSource": {
+    "app": "5.2.2 LTS",
+    "scenes": [
+      "Character_detective",
+      "Character_scientist",
+      "Character_security",
+      "Character_witness",
+      "Scene"
+    ],
+    "rig": "detective_rig",
+    "mesh": "detective_skinned_mesh",
+    "bones": 38,
+    "tracks": [
+      "Idle",
+      "Walk",
+      "Talk"
+    ],
+    "weightedVerticesAboveOnePercent": {
+      "UpperLids": 110,
+      "Iris.L": 54,
+      "Iris.R": 54,
+      "Brow.L": 54,
+      "Brow.R": 54,
+      "LipCorner.L": 70,
+      "LipCorner.R": 70,
+      "Fingers.L": 140,
+      "Fingers.R": 140
+    }
+  },
+  "assets": {
+    "balcony.glb": {
+      "bytes": 733484,
+      "sha256": "d56d55ac32cc021480076d832e5c53cac78209160cbb46d963b596a00eecfe51"
+    },
+    "datacenter.glb": {
+      "bytes": 1555424,
+      "sha256": "97e553f6284e524e18aea5fec2a0b29f79a0c5f2af2d4138a194d05e5b144fb1"
+    },
+    "detective.glb": {
+      "bytes": 1196044,
+      "sha256": "49df0a4491415989c6c7e623bfb639e1b81748b7244837883e53bc97ba6c61b8"
+    },
+    "investigation-props.glb": {
+      "bytes": 158576,
+      "sha256": "a7b29136a56c569433bbaad18ab9d59e4a1a76ad9e03f90b2d8c4dbb71f97cb1"
+    },
+    "laboratory.glb": {
+      "bytes": 855988,
+      "sha256": "80fdfedb03dcecfe4a7080b3175e2419a394d861358beedf4ac184a022d12238"
+    },
+    "lobby.glb": {
+      "bytes": 780012,
+      "sha256": "ceb48673015b58bb9d7564492cdc0fa7cdacd7abe19c056f65741776dd3e5389"
+    },
+    "office.glb": {
+      "bytes": 980604,
+      "sha256": "5843bea5b5a377a62d9f5599e96c6c0c4d0b18a51d234cecac2ba5ffaeb879dc"
+    },
+    "scientist.glb": {
+      "bytes": 945740,
+      "sha256": "a4e24278d1fb57eb38d7f0d187a74ed8a8d6509502acbe3674a2ac4d564d772c"
+    },
+    "security.glb": {
+      "bytes": 884984,
+      "sha256": "d0dd11fbcef9f248cffd8f6546759fcc0b1e9487e616a2eef841dc59ce93dcaf"
+    },
+    "witness.glb": {
+      "bytes": 891776,
+      "sha256": "be2c37155d1fe8e579fda4ae2569c518bc94f2887b8808c1f6af50f1245c2241"
+    },
+    "manifest.json": {
+      "bytes": 30726,
+      "sha256": "970d349b5227b5c63921baea6013ca22d49983bc942d8f6aafae2bde29b5928e"
+    }
+  },
+  "totalGlbBytes": 8982632,
+  "priorDetective": {
+    "bytes": 1156756,
+    "sha256": "e27ac62a9bf2ab71b3dca3f9e55d19725f345832c3114cdd687694415f66f06e"
+  },
+  "unchangedGlbsAndBuildCopies": 9,
+  "triangles": 19794,
+  "steadyWalk": {
+    "method": "Straight unconstrained walking at 240 simulation samples per second. Eight whole cycles per arm after warmup, both sides weighted equally. Arc denotes peak-to-peak fore/aft wrist excursion in actor coordinates. Angles are sagittal projections except local finger curl, head roll and yaw. Delays compare peak forward positions in the same cycle, positive for follow-through. Palm uses a probe 124 mm from the wrist. Sampled times are not display performance.",
+    "profiles": {
+      "v11": {
+        "0.82": {
+          "mean": {
+            "arcCm": 13.47,
+            "shoulderCm": 4.03,
+            "elbowCm": 8.37,
+            "palmCm": 15.82,
+            "upperDeg": 12.28,
+            "elbowDeg": 3.88,
+            "wristDeg": 3.03,
+            "fingerDeg": 0,
+            "shoulderToElbowMs": -85.16,
+            "elbowToWristMs": -7.29,
+            "wristToPalmMs": -1.82,
+            "latMax": 34.66,
+            "latMin": 26.52,
+            "elbowX": 28.18,
+            "rollDeg": 3.71,
+            "yawDeg": 12.08
+          },
+          "left": {
+            "arcCm": 13.44,
+            "shoulderCm": 4.02,
+            "elbowCm": 8.36,
+            "palmCm": 15.77,
+            "upperDeg": 12.18,
+            "elbowDeg": 3.87,
+            "wristDeg": 3.03,
+            "fingerDeg": 0,
+            "shoulderToElbowMs": -84.9,
+            "elbowToWristMs": -6.77,
+            "wristToPalmMs": -2.08,
+            "latMax": 34.63,
+            "latMin": 26.41,
+            "elbowX": 28.16,
+            "rollDeg": 3.71,
+            "yawDeg": 12.08
+          },
+          "right": {
+            "arcCm": 13.5,
+            "shoulderCm": 4.04,
+            "elbowCm": 8.38,
+            "palmCm": 15.86,
+            "upperDeg": 12.38,
+            "elbowDeg": 3.88,
+            "wristDeg": 3.04,
+            "fingerDeg": 0,
+            "shoulderToElbowMs": -85.42,
+            "elbowToWristMs": -7.81,
+            "wristToPalmMs": -1.56,
+            "latMax": 34.68,
+            "latMin": 26.63,
+            "elbowX": 28.19,
+            "rollDeg": 3.71,
+            "yawDeg": 12.08
+          }
+        },
+        "1.4": {
+          "mean": {
+            "arcCm": 33.53,
+            "shoulderCm": 5.29,
+            "elbowCm": 20.19,
+            "palmCm": 40.5,
+            "upperDeg": 37.03,
+            "elbowDeg": 4.92,
+            "wristDeg": 4.19,
+            "fingerDeg": 0,
+            "shoulderToElbowMs": -86.2,
+            "elbowToWristMs": -5.47,
+            "wristToPalmMs": -2.08,
+            "latMax": 36.45,
+            "latMin": 23.89,
+            "elbowX": 28.28,
+            "rollDeg": 4.01,
+            "yawDeg": 9.64
+          },
+          "left": {
+            "arcCm": 33.53,
+            "shoulderCm": 5.29,
+            "elbowCm": 20.19,
+            "palmCm": 40.5,
+            "upperDeg": 37.03,
+            "elbowDeg": 4.92,
+            "wristDeg": 4.19,
+            "fingerDeg": 0,
+            "shoulderToElbowMs": -86.46,
+            "elbowToWristMs": -5.21,
+            "wristToPalmMs": -2.08,
+            "latMax": 36.45,
+            "latMin": 23.89,
+            "elbowX": 28.28,
+            "rollDeg": 4.01,
+            "yawDeg": 9.64
+          },
+          "right": {
+            "arcCm": 33.53,
+            "shoulderCm": 5.29,
+            "elbowCm": 20.19,
+            "palmCm": 40.5,
+            "upperDeg": 37.03,
+            "elbowDeg": 4.92,
+            "wristDeg": 4.19,
+            "fingerDeg": 0,
+            "shoulderToElbowMs": -85.94,
+            "elbowToWristMs": -5.73,
+            "wristToPalmMs": -2.08,
+            "latMax": 36.45,
+            "latMin": 23.89,
+            "elbowX": 28.28,
+            "rollDeg": 4.01,
+            "yawDeg": 9.64
+          }
+        }
+      },
+      "v12": {
+        "0.82": {
+          "mean": {
+            "arcCm": 23.18,
+            "shoulderCm": 3.92,
+            "elbowCm": 13.98,
+            "palmCm": 27.86,
+            "upperDeg": 23.29,
+            "elbowDeg": 13.04,
+            "wristDeg": 8.37,
+            "fingerDeg": 7.54,
+            "shoulderToElbowMs": 36.46,
+            "elbowToWristMs": 48.96,
+            "wristToPalmMs": 36.46,
+            "latMax": 33.7,
+            "latMin": 25.6,
+            "elbowX": 27.27,
+            "rollDeg": 2.92,
+            "yawDeg": 6.22
+          },
+          "left": {
+            "arcCm": 22.26,
+            "shoulderCm": 3.83,
+            "elbowCm": 13.53,
+            "palmCm": 26.73,
+            "upperDeg": 22.2,
+            "elbowDeg": 12.78,
+            "wristDeg": 8.16,
+            "fingerDeg": 7.29,
+            "shoulderToElbowMs": 35.94,
+            "elbowToWristMs": 62.5,
+            "wristToPalmMs": 36.46,
+            "latMax": 33.65,
+            "latMin": 25.66,
+            "elbowX": 27.3,
+            "rollDeg": 2.92,
+            "yawDeg": 6.22
+          },
+          "right": {
+            "arcCm": 24.1,
+            "shoulderCm": 4.01,
+            "elbowCm": 14.44,
+            "palmCm": 28.99,
+            "upperDeg": 24.37,
+            "elbowDeg": 13.3,
+            "wristDeg": 8.59,
+            "fingerDeg": 7.79,
+            "shoulderToElbowMs": 36.98,
+            "elbowToWristMs": 35.42,
+            "wristToPalmMs": 36.46,
+            "latMax": 33.74,
+            "latMin": 25.55,
+            "elbowX": 27.24,
+            "rollDeg": 2.92,
+            "yawDeg": 6.22
+          }
+        },
+        "1.4": {
+          "mean": {
+            "arcCm": 38.53,
+            "shoulderCm": 5.9,
+            "elbowCm": 23.16,
+            "palmCm": 46.57,
+            "upperDeg": 39.46,
+            "elbowDeg": 19.32,
+            "wristDeg": 13.29,
+            "fingerDeg": 11.76,
+            "shoulderToElbowMs": 25.52,
+            "elbowToWristMs": 38.8,
+            "wristToPalmMs": 24.48,
+            "latMax": 34.7,
+            "latMin": 22.59,
+            "elbowX": 26.72,
+            "rollDeg": 3.23,
+            "yawDeg": 4.13
+          },
+          "left": {
+            "arcCm": 37.51,
+            "shoulderCm": 5.8,
+            "elbowCm": 22.57,
+            "palmCm": 45.31,
+            "upperDeg": 38.2,
+            "elbowDeg": 18.89,
+            "wristDeg": 12.95,
+            "fingerDeg": 11.5,
+            "shoulderToElbowMs": 26.56,
+            "elbowToWristMs": 41.67,
+            "wristToPalmMs": 24.48,
+            "latMax": 34.71,
+            "latMin": 22.84,
+            "elbowX": 26.8,
+            "rollDeg": 3.23,
+            "yawDeg": 4.13
+          },
+          "right": {
+            "arcCm": 39.55,
+            "shoulderCm": 5.99,
+            "elbowCm": 23.75,
+            "palmCm": 47.84,
+            "upperDeg": 40.72,
+            "elbowDeg": 19.76,
+            "wristDeg": 13.62,
+            "fingerDeg": 12.02,
+            "shoulderToElbowMs": 24.48,
+            "elbowToWristMs": 35.94,
+            "wristToPalmMs": 24.48,
+            "latMax": 34.7,
+            "latMin": 22.33,
+            "elbowX": 26.64,
+            "rollDeg": 3.23,
+            "yawDeg": 4.13
+          }
+        }
+      }
+    }
+  },
+  "navigation": {
+    "simulationHz": [
+      30,
+      60,
+      144
+    ],
+    "speeds": [
+      0.82,
+      1.4,
+      2.4
+    ],
+    "turnDegrees": [
+      45,
+      90,
+      180
+    ],
+    "directions": 2,
+    "turns": 648,
+    "matchedTurnGroups": 54,
+    "matchedPositionAndYawSamples": 216406,
+    "footContactDisplacementMetres": [
+      {
+        "speed": 0.82,
+        "degrees": 45,
+        "v11": 0.01522,
+        "v12": 0.01522
+      },
+      {
+        "speed": 0.82,
+        "degrees": 90,
+        "v11": 0.061153,
+        "v12": 0.061153
+      },
+      {
+        "speed": 0.82,
+        "degrees": 180,
+        "v11": 0.077776,
+        "v12": 0.077776
+      },
+      {
+        "speed": 1.4,
+        "degrees": 45,
+        "v11": 0.034303,
+        "v12": 0.034303
+      },
+      {
+        "speed": 1.4,
+        "degrees": 90,
+        "v11": 0.111321,
+        "v12": 0.111321
+      },
+      {
+        "speed": 1.4,
+        "degrees": 180,
+        "v11": 0.137036,
+        "v12": 0.137036
+      },
+      {
+        "speed": 2.4,
+        "degrees": 45,
+        "v11": 0.021217,
+        "v12": 0.021217
+      },
+      {
+        "speed": 2.4,
+        "degrees": 90,
+        "v11": 0.098613,
+        "v12": 0.098613
+      },
+      {
+        "speed": 2.4,
+        "degrees": 180,
+        "v11": 0.145487,
+        "v12": 0.145487
+      }
+    ]
+  },
+  "release": {
+    "method": "24 releases per pace and destination at 120 Hz. Both wrists in actor coordinates. Magnitude of velocity change between the frame just before release and the first frame afterwards.",
+    "releases": [
+      {
+        "speed": 0.82,
+        "destination": "stop",
+        "meanAndMaxMetresPerSecond": {
+          "v11": {
+            "mean": 0.275683,
+            "max": 0.371011
+          },
+          "v12": {
+            "mean": 0.107571,
+            "max": 0.132965
+          }
+        },
+        "meanReductionPercent": 61,
+        "maxNavigationDrift": 0
+      },
+      {
+        "speed": 0.82,
+        "destination": "walk",
+        "meanAndMaxMetresPerSecond": {
+          "v11": {
+            "mean": 0.636791,
+            "max": 0.995787
+          },
+          "v12": {
+            "mean": 0.464489,
+            "max": 0.742083
+          }
+        },
+        "meanReductionPercent": 27.1
+      },
+      {
+        "speed": 1.4,
+        "destination": "stop",
+        "meanAndMaxMetresPerSecond": {
+          "v11": {
+            "mean": 0.494902,
+            "max": 0.671665
+          },
+          "v12": {
+            "mean": 0.190812,
+            "max": 0.251266
+          }
+        },
+        "meanReductionPercent": 61.4,
+        "maxNavigationDrift": 0
+      },
+      {
+        "speed": 2.4,
+        "destination": "stop",
+        "meanAndMaxMetresPerSecond": {
+          "v11": {
+            "mean": 0.541518,
+            "max": 1.006509
+          },
+          "v12": {
+            "mean": 0.541518,
+            "max": 1.006509
+          }
+        },
+        "meanReductionPercent": 0,
+        "maxNavigationDrift": 0
+      },
+      {
+        "speed": 2.4,
+        "destination": "walk",
+        "meanAndMaxMetresPerSecond": {
+          "v11": {
+            "mean": 0.817462,
+            "max": 1.537106
+          },
+          "v12": {
+            "mean": 0.752224,
+            "max": 1.51481
+          }
+        },
+        "meanReductionPercent": 8
+      }
+    ]
+  },
+  "gazeToTalk": {
+    "method": "After 0.87 s of walking towards a target at ±0.58 rad azimuth and 0.14 rad downward pitch, sample head rotation change in degrees. First and maximum are per frame. End indicates whether a residual survey update is pending at 1 s.",
+    "cases": [
+      {
+        "hz": 30,
+        "speed": 0.82,
+        "sign": -1,
+        "first": 1.799,
+        "max": 4.174,
+        "end": false
+      },
+      {
+        "hz": 30,
+        "speed": 0.82,
+        "sign": 1,
+        "first": 1.906,
+        "max": 3.525,
+        "end": false
+      },
+      {
+        "hz": 30,
+        "speed": 1.4,
+        "sign": -1,
+        "first": 1.017,
+        "max": 2.008,
+        "end": false
+      },
+      {
+        "hz": 30,
+        "speed": 1.4,
+        "sign": 1,
+        "first": 0.616,
+        "max": 1.353,
+        "end": false
+      },
+      {
+        "hz": 60,
+        "speed": 0.82,
+        "sign": -1,
+        "first": 0.515,
+        "max": 2.088,
+        "end": false
+      },
+      {
+        "hz": 60,
+        "speed": 0.82,
+        "sign": 1,
+        "first": 0.575,
+        "max": 1.817,
+        "end": false
+      },
+      {
+        "hz": 60,
+        "speed": 1.4,
+        "sign": -1,
+        "first": 0.372,
+        "max": 1.002,
+        "end": false
+      },
+      {
+        "hz": 60,
+        "speed": 1.4,
+        "sign": 1,
+        "first": 0.216,
+        "max": 0.678,
+        "end": false
+      },
+      {
+        "hz": 144,
+        "speed": 0.82,
+        "sign": -1,
+        "first": 0.095,
+        "max": 0.873,
+        "end": false
+      },
+      {
+        "hz": 144,
+        "speed": 0.82,
+        "sign": 1,
+        "first": 0.116,
+        "max": 0.759,
+        "end": false
+      },
+      {
+        "hz": 144,
+        "speed": 1.4,
+        "sign": -1,
+        "first": 0.122,
+        "max": 0.416,
+        "end": false
+      },
+      {
+        "hz": 144,
+        "speed": 1.4,
+        "sign": 1,
+        "first": 0.082,
+        "max": 0.283,
+        "end": false
+      }
+    ]
+  },
+  "meshClearance": {
+    "method": "Arms, sleeves, hands and fingers checked against the coat, lower body and satchel surfaces in straight steps, turns, stops, Talk and resumption at three speeds.",
+    "samples": 1239,
+    "failures": 0
+  },
+  "playback": {
+    "comparison": {
+      "width": 1280,
+      "height": 720,
+      "duration": 20.816667,
+      "fps": 60,
+      "frames": 1249,
+      "sampledSeconds": [
+        0.61,
+        1.76,
+        2.67,
+        3.6,
+        4.37,
+        5.84,
+        7.41,
+        9.53,
+        10.61,
+        11.74,
+        12.97,
+        14.1,
+        15.13,
+        17.41,
+        18.95,
+        20.61
+      ],
+      "ended": true,
+      "chapters": [
+        [
+          0,
+          "普通行走"
+        ],
+        [
+          96,
+          "扫视与眨眼"
+        ],
+        [
+          254,
+          "侧面摆臂"
+        ],
+        [
+          404,
+          "勘查慢走"
+        ],
+        [
+          560,
+          "慢走手部"
+        ],
+        [
+          732,
+          "注视与回望"
+        ],
+        [
+          978,
+          "跟随视角"
+        ],
+        [
+          1113,
+          "转向与停步"
+        ]
+      ],
+      "renderedInputHz": 120,
+      "slowMotionChapters": [
+        2,
+        3,
+        5,
+        6
+      ],
+      "identicalPositionHeadingAndLeftAnkle": 1249,
+      "blinkFrames": [
+        157,
+        499,
+        778,
+        1161
+      ]
+    },
+    "field": {
+      "width": 1280,
+      "height": 720,
+      "duration": 10.133333,
+      "fps": 30,
+      "frames": 304,
+      "sampledSeconds": [
+        0.1,
+        1.4,
+        2.6,
+        3.8,
+        5.4,
+        6.7,
+        7.95,
+        9.9
+      ],
+      "ended": true,
+      "scene": "First case, data center",
+      "apBeforeAndAfter": "AP20",
+      "finalTarget": "E端子下的折叠收据",
+      "stopsAtFixedPosition": [
+        [
+          71,
+          85
+        ],
+        [
+          113,
+          130
+        ]
+      ]
+    },
+    "notes": "Local Chrome WebGL capture at controlled time steps. Timing in the files describes playback. It is not a hardware benchmark. The comparison uses a studio camera and two fixed test bearings. The field video uses the game camera and staged points of interest.",
+    "reviewWidths": [
+      320,
+      375,
+      390,
+      768,
+      1024,
+      1366,
+      1440
+    ]
+  },
+  "media": {
+    "comparison.mp4": {
+      "bytes": 5831355,
+      "sha256": "2972576eec0b674f63e05aa30c8babc75816cd1408d6cdd3efa8473e5e4da44e"
+    },
+    "field.mp4": {
+      "bytes": 5298297,
+      "sha256": "3d08ebbaa7110ad405def873f7f6c034b5b0fe0ccb6d7decb383ca3effb8254d"
+    },
+    "review.html": {
+      "bytes": 7453,
+      "sha256": "393a31623b78d7fe31aa7ef399ca0ca7d0dbff616cb3f6b2e9e491d4ab61c465"
+    },
+    "gaze.png": {
+      "bytes": 398767,
+      "sha256": "433cda73f31f2b6a92ff79e1a41831b203cd7c61ae93c77b9c0e2424a6eee7df"
+    }
+  },
+  "verification": {
+    "testsPassed": 1415,
+    "testsFailed": 0,
+    "commands": [
+      "npm test",
+      "npm run lint",
+      "npm run typecheck",
+      "npm run build -- --outDir gait-v12.local/build-release",
+      "python3 scripts/blender/validate_assets.py",
+      "git diff --check"
+    ],
+    "checks": [
+      "Blender source reopened",
+      "All shipped GLBs and manifest match the production build",
+      "Both videos decoded to end",
+      "Offline chapter selection, speed, single frame and repeat controls",
+      "Investigation and evidence inspection at 390x844 and 1280x720",
+      "Office dialogue and locomotion smoke test"
+    ],
+    "warnings": [
+      "Vite reports a minified theaterWorld chunk over 500 kB."
+    ]
+  }
+}

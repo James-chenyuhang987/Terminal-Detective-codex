@@ -2,6 +2,7 @@
 export const PLAYER_RADIUS = 0.28;
 export const MAX_FRAME_DELTA = 0.05;
 export const WALK_SPEED = 1.4;
+export const SURVEY_WALK_SPEED = .82;
 export const SPRINT_SPEED = 2.4;
 export const SCENE_FILES = Object.freeze({ office: 'office.glb', datacenter: 'datacenter.glb', lobby: 'lobby.glb', laboratory: 'laboratory.glb', balcony: 'balcony.glb' });
 export const CHARACTER_FILES = Object.freeze({ detective: 'detective.glb', witness: 'witness.glb', security: 'security.glb', scientist: 'scientist.glb' });
@@ -367,6 +368,30 @@ export function interactionTargets(room, npcs, sceneName = 'office') {
 
 export function targetKey(target) {
   return target ? `${target.kind}:${target.npcId ?? target.id}` : '';
+}
+
+/** Bearing from the detective's eyes to a nearby, already staged point of interest. */
+export function surveyFocusAhead(position, heading, subjects, focus) {
+  let bestScore = Infinity;
+  let best = null;
+  for (const point of subjects) {
+    const dx = point[0] - position[0], dz = point[2] - position[2];
+    const distance = Math.hypot(dx, dz);
+    if (distance < .45 || distance > 3.2) continue;
+    const bearing = Math.atan2(dx, dz) - heading;
+    const yaw = Math.atan2(Math.sin(bearing), Math.cos(bearing));
+    if (Math.abs(yaw) > Math.PI / 3) continue;
+    // Keep looking at the same object when passing two equally close desks.
+    const score = distance + .6 * Math.abs(yaw) - (focus.subject === point ? .3 : 0);
+    if (score < bestScore) {
+      bestScore = score;
+      best = point;
+      focus.yaw = yaw;
+      focus.pitch = Math.atan2(position[1] + 1.59 - point[1], distance);
+    }
+  }
+  focus.subject = best;
+  return best ? focus : null;
 }
 
 export function nearestTarget(position, targets) {

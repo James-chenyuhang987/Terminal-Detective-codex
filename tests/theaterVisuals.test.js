@@ -81,3 +81,18 @@ test('surface finishing owns its material and shader state, preserving the loade
   assert.match(shader.fragmentShader,/roughnessFactor = clamp/);
   first.dispose();second.dispose();source.dispose();
 });
+
+test('only the field detective receives the dark fabric rim light', () => {
+  const source = new MeshStandardMaterial();
+  source.name = 'navy';
+  const [on, preview, room] = [fieldMaterial(source, '', true), fieldMaterial(source), fieldMaterial(source, 'office')];
+  for (const material of [on, preview, room]) {
+    const shader = { uniforms: {}, vertexShader: '', fragmentShader: '#include <opaque_fragment>' };
+    material.onBeforeCompile(shader);
+    assert.equal(shader.fragmentShader.includes('sideLight'), material === on);
+    assert.ok(shader.fragmentShader.endsWith('#include <opaque_fragment>'));
+    material.dispose();
+  }
+  assert.notEqual(on.customProgramCacheKey(), preview.customProgramCacheKey());
+  source.dispose();
+});

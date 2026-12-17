@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { compileFunction } from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
+import React from 'react';
 import { isViewportKeyTarget } from '../src/game/theaterWorld.js';
 
 function readSource(name) {
@@ -293,6 +294,69 @@ test('R is a held viewport sprint key with fresh presses, modifier guards, and r
   h.hideAndReturn();
   assert.equal(h.input.current.keys.sprint, false);
   assert.equal(h.controlsRef.current.sprint, false);
+  h.cleanup();
+});
+
+test('C toggles survey walk once per fresh viewport press and keeps the preference through safe input clearing', () => {
+  const h = harness(), changes = [];
+  h.controlsRef.current.onSurveyWalkChange = enabled => changes.push(enabled);
+  h.viewport.focus();
+  h.viewport.dispatch('keydown', h.event({ code: 'KeyW', target: h.viewport }));
+  const press = h.event({ code: 'KeyC', target: h.viewport });
+  h.viewport.dispatch('keydown', press);
+  assert.equal(press.prevented, true);
+  assert.equal(h.controlsRef.current.surveyWalk, true);
+  assert.equal(h.input.current.keys.forward, true, 'changing pace does not interrupt current travel');
+  h.viewport.dispatch('keydown', h.event({ code: 'KeyC', repeat: true, target: h.viewport }));
+  h.viewport.dispatch('keyup', h.event({ code: 'KeyC', target: h.viewport }));
+  assert.deepEqual(changes, [true], 'key repeat and release do not toggle a mode');
+  for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) h.viewport.dispatch('keydown', h.event({ code: 'KeyC', [modifier]: true, target: h.viewport }));
+  h.viewport.dispatch('keydown', h.event({ code: 'KeyC', target: { tagName: 'INPUT' } }));
+  assert.deepEqual(changes, [true], 'typing and browser shortcuts cannot change the field pace');
+  h.hideAndReturn();
+  assert.equal(h.controlsRef.current.surveyWalk, true, 'the chosen pace survives a background pause');
+  assert.equal(h.input.current.keys.forward, false, 'movement itself always clears');
+  h.viewport.dispatch('keydown', h.event({ code: 'KeyC', repeat: true, target: h.viewport }));
+  assert.deepEqual(changes, [true], 'background key repeats cannot reactivate or toggle the field');
+  for (const condition of ['paused', 'suspended', 'hidden', 'unfocused']) {
+    h.live.current.paused = condition === 'paused'; h.live.current.suspended = condition === 'suspended';
+    h.document.hidden = condition === 'hidden'; h.document.focused = condition !== 'unfocused';
+    assert.equal(h.controlsRef.current.toggleSurveyWalk(), false, condition);
+    h.viewport.dispatch('keydown', h.event({ code: 'KeyC', target: h.viewport }));
+    assert.equal(h.controlsRef.current.surveyWalk, true, 'a blocked field cannot change its selected mode');
+  }
+  h.live.current.paused = false; h.live.current.suspended = false; h.document.hidden = false; h.document.focused = true;
+  h.viewport.dispatch('keydown', h.event({ code: 'KeyC', target: h.viewport }));
+  assert.equal(h.controlsRef.current.surveyWalk, false);
+  assert.deepEqual(changes, [true, false]);
+  h.cleanup();
+  assert.equal(h.controlsRef.current.toggleSurveyWalk, null, 'unmount removes the scene-owned toggle bridge');
+});
+
+test('the scene survey button shows its current mode and shares the guarded keyboard toggle', () => {
+  const opening = findNodes(presentation, node => ts.isJsxOpeningElement(node) && node.tagName.getText() === 'button'
+    && node.attributes.properties.some(attribute => attribute.name?.getText() === 'className' && attribute.initializer?.text === 'td-theater-survey-toggle'))[0];
+  const { outputText } = ts.transpileModule(`const result = (${opening.parent.getText()});`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React },
+  });
+  const h = harness();
+  const render = ({ surveyWalk = false, movementPaused = false, ready = true, zh = true } = {}) => {
+    const bindings = { React, controlsRef: h.controlsRef, surveyWalk, movementPaused, ready, zh };
+    return compileFunction(`${outputText}\nreturn result;`, Object.keys(bindings))(...Object.values(bindings));
+  };
+  assert.equal(render().props['aria-pressed'], false);
+  assert.match(render().props.children, /已关闭/);
+  render().props.onClick();
+  assert.equal(h.controlsRef.current.surveyWalk, true, 'mouse and touch click use the same actual input hook');
+  assert.equal(h.document.activeElement, h.viewport, 'button activation returns keyboard movement to the scene');
+  assert.equal(render({ surveyWalk: true }).props['aria-pressed'], true);
+  assert.match(render({ surveyWalk: true }).props.children, /已开启/);
+  assert.match(render({ zh: false, surveyWalk: true }).props.children, /Survey walk: on/);
+  assert.equal(render({ movementPaused: true }).props.disabled, true);
+  assert.equal(render({ ready: false }).props.disabled, true);
+  h.live.current.paused = true;
+  render().props.onClick();
+  assert.equal(h.controlsRef.current.surveyWalk, true, 'even a stale click is rejected once dialogue or another pause opens');
   h.cleanup();
 });
 

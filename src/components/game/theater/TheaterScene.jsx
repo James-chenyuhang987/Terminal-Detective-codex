@@ -7,11 +7,14 @@ import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.j
 import { useLang } from '@/lib/lang.jsx';
 import {
   CHARACTER_FILES, MAX_FRAME_DELTA, SCENE_FILES, cameraRelativeMovement, interactionIntent,
-  interactionTargets, isViewportKeyTarget, nearestTarget, restoreSpatial,
+  interactionTargets, isViewportKeyTarget, nearestTarget, restoreSpatial, surveyFocusAhead,
   sceneForZone, stageNpcs, stageInvestigationNpcs, investigationTargets, createInvestigationCollisionState, updateInvestigationColliders,
-  conversationOffsets, targetKey, validateTheaterManifest, withNpcColliders, SPRINT_SPEED,
+  conversationOffsets, targetKey, validateTheaterManifest, withNpcColliders, SPRINT_SPEED, SURVEY_WALK_SPEED,
 } from '@/game/theaterWorld.js';
 import { createAvatarAnimation, createFootLock, createSoleGrounding, soleGroundOffset, stepLocomotion, stopLocomotion, updateAvatarAnimation, updateFootLock } from '@/game/theaterMotion.js';
+import { createFootPlant, resetFootPlant, updateFootPlant } from '@/game/theaterFootPlant.js';
+import { createSecondaryMotion, resetSecondaryMotion, updateSecondaryMotion } from '@/game/theaterSecondaryMotion.js';
+import { createConversationAttention, resetConversationAttention, updateConversationAttention } from '@/game/theaterConversationAttention.js';
 import { buildCameraCollision, cameraClearance } from '@/game/theaterCamera.js';
 import { fieldFraming, npcAppearance, npcDemeanor } from '@/game/theaterVisuals.js';
 import { fieldMaterial } from '@/game/theaterMaterials.js';
@@ -155,11 +158,25 @@ function useViewportInput(viewportRef, controlsRef, live, input, interact) {
       return true;
     };
     controlsRef.current.activate = activate;
+    const toggleSurveyWalk = () => {
+      if (!activate()) return false;
+      // A mode preference survives key release and modal pauses; only held
+      // movement belongs to EMPTY_CONTROLS and is cleared on blur.
+      const enabled = !controlsRef.current.surveyWalk;
+      controlsRef.current.surveyWalk = enabled;
+      controlsRef.current.onSurveyWalkChange?.(enabled);
+      viewport.focus({ preventScroll: true });
+      input.current.focused = true;
+      input.current.invalidate?.();
+      return true;
+    };
+    controlsRef.current.toggleSurveyWalk = toggleSurveyWalk;
     const keydown = event => {
       if (live.current.paused || live.current.suspended || document.hidden || !document.hasFocus() || !isViewportKeyTarget(event.target, viewport) || event.altKey || event.ctrlKey || event.metaKey) return;
       const direction = KEY_DIRECTIONS[event.code];
       const sprint = event.code === 'KeyR';
-      if (!direction && !sprint && event.code !== 'KeyE') return;
+      const survey = event.code === 'KeyC';
+      if (!direction && !sprint && !survey && event.code !== 'KeyE') return;
       if (!input.current.windowActive || !input.current.focused) {
         if (event.repeat || !activate()) return;
         input.current.focused = true;
@@ -174,6 +191,9 @@ function useViewportInput(viewportRef, controlsRef, live, input, interact) {
         // change its state after the initial press.
         if (!event.repeat) input.current.keys.sprint = true;
         input.current.invalidate?.();
+      } else if (survey) {
+        event.preventDefault();
+        if (!event.repeat) toggleSurveyWalk();
       } else if (event.code === 'KeyE') {
         event.preventDefault(); if (!event.repeat) interact();
       }
@@ -250,6 +270,7 @@ function useViewportInput(viewportRef, controlsRef, live, input, interact) {
       viewport.removeEventListener('keyup', keyup);
       input.current.clear = null;
       if (controlsRef.current.activate === activate) controlsRef.current.activate = null;
+      if (controlsRef.current.toggleSurveyWalk === toggleSurveyWalk) controlsRef.current.toggleSurveyWalk = null;
       viewport.removeEventListener('focusin', focus);
       viewport.removeEventListener('focusout', blur);
       viewport.removeEventListener('pointerdown', pointerdown);
@@ -307,7 +328,7 @@ function AdaptiveQuality({ sampler, live, input, viewport, onTierChange }) {
   return null;
 }
 
-function RoomModel({ gltf, quality }) {
+function RoomModel({ gltf, quality, sceneName }) {
   const scene = useMemo(() => {
     const clone = gltf.scene.clone(true);
     const materials = new Map();
@@ -315,13 +336,13 @@ function RoomModel({ gltf, quality }) {
     clone.traverse(node => {
       if (node instanceof Mesh) {
         meshes++; node.castShadow = quality.shadows; node.receiveShadow = true;
-        const copy = material => { if (!materials.has(material)) materials.set(material, fieldMaterial(material)); return materials.get(material); };
+        const copy = material => { if (!materials.has(material)) materials.set(material, fieldMaterial(material, sceneName)); return materials.get(material); };
         node.material = Array.isArray(node.material) ? node.material.map(copy) : copy(node.material);
       }
     });
     if (!meshes) throw new Error('The bundled room has no renderable geometry.');
     return clone;
-  }, [gltf.scene, quality.shadows]);
+  }, [gltf.scene, quality.shadows, sceneName]);
   useEffect(() => {
     cancelDeferredDispose(scene);
     return () => deferDispose(scene, () => {
@@ -349,7 +370,7 @@ function Avatar({ role, position, rotationY = 0, player = null, talking = false,
         if (!(node instanceof Mesh)) return;
         const copy = material => {
           if (!owned.has(material)) {
-            const clone = fieldMaterial(material);
+            const clone = fieldMaterial(material, '', role === 'detective');
             if (appearance && ((role === 'witness' && material.name === 'wine') || (role === 'security' && material.name === 'blue') || (role === 'scientist' && material.name === 'paper'))) clone.color.set(appearance.coat);
             owned.set(material, clone);
           }
@@ -362,9 +383,8 @@ function Avatar({ role, position, rotationY = 0, player = null, talking = false,
     return cloned;
   }, [gltf.scene, gltf.animations, role, appearance]);
   useEffect(() => { model.traverse(node => { if (node instanceof Mesh) node.castShadow = quality.shadows; }); }, [model, quality.shadows]);
-  // The authored gait already animates Hips and both leg chains. Keep dynamic
-  // balance adjustments on Spine so the support foot stays in the model's
-  // local frame instead of rotating the group that contains both feet.
+  // NPC demeanor uses Spine; the player's balance uses the articulated upper
+  // body below. Neither adjustment rotates the group containing both feet.
   const spine = useMemo(() => {
     let result = null;
     model.traverse(node => {
@@ -376,12 +396,15 @@ function Avatar({ role, position, rotationY = 0, player = null, talking = false,
   const presentationBones = useMemo(() => ({ head: model.getObjectByName('Head'), forearm: model.getObjectByName('Forearm.R') || model.getObjectByName('ForearmR') }), [model]);
   const appliedConversation = useRef({ headX: 0, headY: 0, forearmX: 0 });
   const animation = useMemo(() => {
-    const result = createAvatarAnimation(new AnimationMixer(model), gltf.animations, gait);
+    const result = createAvatarAnimation(new AnimationMixer(model), gltf.animations, gait, player?.current);
     result.actions.Idle.time = appearance?.phase || 0;
     result.actions.Talk.time = appearance?.phase || 0;
     return result;
-  }, [gltf.animations, model, appearance, gait]);
+  }, [gltf.animations, model, appearance, gait, player]);
   const footLock = useMemo(() => createFootLock(model), [model]);
+  const footPlant = useMemo(() => createFootPlant(model), [model]);
+  const secondaryMotion = useMemo(() => createSecondaryMotion(model), [model]);
+  const conversationAttention = useMemo(() => createConversationAttention(model), [model]);
   const grounding = useMemo(() => createSoleGrounding(model), [model]);
   useEffect(() => {
     // StrictMode can replay this effect with the same clone. Cancel a pending
@@ -399,10 +422,17 @@ function Avatar({ role, position, rotationY = 0, player = null, talking = false,
     const delta = Math.min(rawDelta, MAX_FRAME_DELTA);
     const background = live.current.suspended || !input.current.windowActive || document.hidden;
     const reduced = live.current.reducedMotion;
-    // Remove the previous presentation offset before the mixer writes the
-    // next authored pose. This also handles a frozen frame without leaving a
-    // lean behind when the viewport loses focus.
-    if (spine) {
+    const surveyWalk = Boolean(player?.current.surveyWalk && !live.current.paused && !talking && !interacting && !player.current.sprinting);
+    // Restore only our leg correction before the mixer evaluates its next
+    // pose. A background frame keeps the complete last displayed pose frozen.
+    if (!background) {
+      resetFootPlant(footPlant);
+      resetSecondaryMotion(secondaryMotion);
+      if (!player) resetConversationAttention(conversationAttention);
+    }
+    // Restore presentation offsets only when evaluating another authored pose.
+    // A frozen NPC keeps its last displayed lean and conversation gesture.
+    if (spine && !background) {
       const previous = appliedSpineOffset.current;
       spine.rotation.x -= previous.x;
       spine.rotation.y -= previous.y;
@@ -415,23 +445,11 @@ function Avatar({ role, position, rotationY = 0, player = null, talking = false,
       if (presentationBones.forearm) presentationBones.forearm.rotation.x -= conversation.forearmX;
       conversation.headX = 0; conversation.headY = 0; conversation.forearmX = 0;
     }
-    updateAvatarAnimation(animation, delta, {
-      speed: !live.current.paused ? player?.current.speed : 0,
-      distance: !live.current.paused ? player?.current.distance : 0,
-      authoredSpeed: locomotion.speed,
-      talking: talking || Boolean(interacting && (player || !live.current.investigationV2)),
-      frozen: background,
-      reducedMotion: reduced,
-      gait,
-    });
-    if (player) input.current.audio?.step(animation, player.current, !background && !live.current.paused && !reduced);
-    // Keep a short demand-render chain for walk/talk fade-outs. The World
-    // subscriber may stop locomotion later in this frame, so it cannot by
-    // itself know that the mixer still needs a few frames to settle.
-    if (!background && !reduced && (animation.walkWeight > 0.0001 || animation.talkWeight > 0.0001)) input.current.invalidate?.();
     // Publish the authoritative actor transform before measuring foot world
     // positions. World runs immediately before Avatar, so this reflects the
     // collision-resolved position for the current frame.
+    let conversationResidual = 0;
+    const attentionEngaged = Boolean(!player && (talking || interacting) && targetPosition?.current?.position);
     if (root.current) {
       if (player) {
         root.current.position.fromArray(player.current.position);
@@ -447,24 +465,38 @@ function Avatar({ role, position, rotationY = 0, player = null, talking = false,
           }
         } else root.current.rotation.y = player.current.rotationY;
       } else {
-        const face = (talking || interacting) && targetPosition ? Math.atan2(targetPosition.current.position[0] - position[0], targetPosition.current.position[2] - position[2]) : rotationY;
+        const face = attentionEngaged ? Math.atan2(targetPosition.current.position[0] - position[0], targetPosition.current.position[2] - position[2]) : rotationY;
         const difference = Math.atan2(Math.sin(face - root.current.rotation.y), Math.cos(face - root.current.rotation.y));
         if (!background) root.current.rotation.y += difference * (reduced ? 1 : 1 - Math.exp(-delta * 7));
+        conversationResidual = Math.atan2(Math.sin(face - root.current.rotation.y), Math.cos(face - root.current.rotation.y));
       }
       root.current.updateWorldMatrix(true, false);
     }
+    updateAvatarAnimation(animation, delta, {
+      speed: !live.current.paused ? player?.current.speed : 0,
+      distance: !live.current.paused ? player?.current.distance : 0,
+      authoredSpeed: locomotion.speed,
+      surveyWalk,
+      talking: talking || Boolean(interacting && (player || !live.current.investigationV2)),
+      frozen: background,
+      reducedMotion: reduced,
+      gait,
+    });
+    if (player) input.current.audio?.step(animation, player.current, !background && !live.current.paused && !reduced);
+    // Keep a short demand-render chain for walk/talk fade-outs. The World
+    // subscriber may stop locomotion later in this frame, so it cannot by
+    // itself know that the mixer still needs a few frames to settle.
+    if (!background && !reduced && (animation.walkWeight > 0.0001 || animation.talkWeight > 0.0001 || animation.footwork?.active)) input.current.invalidate?.();
     if (!background) {
       const demeanor = npcDemeanor(emotion);
-      const turnLean = player ? MathUtils.clamp(-(player.current.visualTurnRate || player.current.turnRate || 0) * .014, -.055, .055) : 0;
       // Apply balance only to the upper body. Rotating a parent around the
       // hips moves both ankles in world X/Z and produces visible foot sliding.
       if (spine && !reduced) {
         const offset = appliedSpineOffset.current;
-        // The authored Walk supplies the detective's forward lean and its
-        // stop fade. A speed-based addition would snap off on key release.
+        // The detective's gait already supplies the lean and its stop fade.
         offset.x = player ? 0 : demeanor.bodyPitch;
         offset.y = !player ? Math.sin(animation.mixer.time * 1.8 + (appearance?.phase || 0)) * demeanor.hesitation : 0;
-        offset.z = player ? turnLean : 0;
+        offset.z = 0;
         spine.rotation.x += offset.x;
         spine.rotation.y += offset.y;
         spine.rotation.z += offset.z;
@@ -480,9 +512,23 @@ function Avatar({ role, position, rotationY = 0, player = null, talking = false,
           if (presentationBones.forearm) presentationBones.forearm.rotation.x += conversation.forearmX;
         }
       }
-      // Lock only a single foot during its authored mid-stance contact. The
-      // compensation lives on the render model; player.current.position stays
-      // collision-authoritative and is never altered by presentation code.
+      if (!player) updateConversationAttention(conversationAttention, delta, {
+        residualYaw: conversationResidual, engaged: attentionEngaged, reducedMotion: reduced,
+      });
+      if (player) updateSecondaryMotion(secondaryMotion, delta, {
+        speed: live.current.paused ? 0 : player.current.speed,
+        sprinting: !live.current.paused && player.current.sprinting,
+        surveyWalk,
+        gaitPhase: animation.footwork?.bodyPhase ?? animation.gaitPhase,
+        footwork: animation.footwork,
+        turnRate: live.current.paused ? 0 : player.current.turnRate,
+        surveyFocus: player.current.surveyFocus,
+        talking: talking || interacting,
+        talkWeight: animation.talkWeight,
+        reducedMotion: reduced,
+      });
+      // The clip-only fallback uses a foot lock and plant correction.
+      // Field footwork already placed both feet, so these calls leave it intact.
       if (player || footLock.lockWeight > .001) updateFootLock(footLock, animation, model, {
         delta,
         stationary: Boolean(player && (!player.current.walking || live.current.paused || reduced)),
@@ -492,8 +538,15 @@ function Avatar({ role, position, rotationY = 0, player = null, talking = false,
         // the same preference as the animation itself.
         enabled: Boolean(player && !reduced && animation.walkWeight > 0.0001),
       });
-      model.position.y = player && animation.walkWeight > 0.0001 ? soleGroundOffset(grounding, model) : 0;
+      if (player) updateFootPlant(footPlant, animation, {
+        delta,
+        enabled: !reduced && animation.walkWeight > 0.0001,
+        stationary: !player.current.walking || live.current.paused || reduced,
+      });
+      model.position.y = player && (animation.footwork?.active || animation.walkWeight > 0.0001) ? soleGroundOffset(grounding, model) : 0;
     } else {
+      if (!player) updateConversationAttention(conversationAttention, delta, { frozen: true });
+      if (player) updateSecondaryMotion(secondaryMotion, delta, { frozen: true });
       // Discard the anchor while preserving the last displayed position. A
       // background frame must not move a stopped actor toward the root.
       if (player || footLock.lockWeight > .001) updateFootLock(footLock, animation, model, { delta, enabled: false, stationary: true });
@@ -501,19 +554,21 @@ function Avatar({ role, position, rotationY = 0, player = null, talking = false,
     // A held correction requires no frames while stationary. It can release
     // during the next requested movement without an idle render loop.
     if (!background && player?.current.walking && footLock.applied.lengthSq() > 1e-10) input.current.invalidate?.();
+    if (!background && !reduced && footPlant.needsUpdate) input.current.invalidate?.();
+    if (!background && !reduced && secondaryMotion.needsUpdate) input.current.invalidate?.();
+    if (!background && !reduced && !player && conversationAttention.needsUpdate) input.current.invalidate?.();
     if (!root.current) return;
   }, -0.5);
-  // Keep the model at the actor root. Presentation lean is applied to Spine
-  // above, so no parent transform can move both support feet sideways.
-  return <group ref={root} position={position} rotation={[0, rotationY, 0]} scale={appearance?.stature || 1} dispose={null}><primitive object={model} dispose={null} /></group>;
+  // Only navigation and interaction facing own the avatar root.
+  return <group ref={root} position={position} rotation={[0, rotationY, 0]} scale={appearance?.stature || 1} dispose={null}><primitive object={model} dispose={null} /><FootShadow model={model} /></group>;
 }
 
 function HotspotRing({ target, nearby, selected }) {
   const active = nearby || selected;
-  const color = target.kind === 'npc' ? '#a5c8c0' : target.kind === 'door' ? '#a7b7ff' : target.accent || (target.hotspotType === 'terminal' ? '#8ebfb4' : '#e1d0ac');
+  const color = target.kind === 'npc' ? '#ffba85' : target.kind === 'door' ? '#9abfff' : target.completed ? '#83efb1' : '#5eefff';
   return <mesh position={[target.position[0], 0.018, target.position[2]]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
-    <ringGeometry args={[active ? .32 : .21, active ? .345 : .225, 32, 1, Math.PI / 4, Math.PI * 1.5]} />
-    <meshBasicMaterial color={color} transparent opacity={active ? .85 : .18} depthWrite={false} />
+    <ringGeometry args={[active ? .38 : .325, active ? .402 : .34, 8, 1, Math.PI / 8, Math.PI * 1.75]} />
+    <meshBasicMaterial color={color} transparent opacity={active ? .94 : .38} toneMapped={false} depthWrite={false} />
   </mesh>;
 }
 
@@ -524,6 +579,11 @@ function World({ caseData, zoneId, manifest, investigation = null, lang = 'zh', 
   const staged = useMemo(() => investigation ? stageInvestigationNpcs(caseData.npcs, room, caseData.case_id, zoneId, investigation) : stageNpcs(caseData.npcs, room, caseData.case_id), [caseData.npcs, caseData.case_id, room, zoneId, npcZonesKey]);
   const appearances = useMemo(() => Object.fromEntries(staged.map(npc => [npc.npcId, npcAppearance(caseData.case_id, npc.npcId, npc.role)])), [staged, caseData.case_id]);
   const objectTargets = useMemo(() => investigation ? investigationTargets(room, staged, investigation, zoneId) : [], [room, staged, investigation, zoneId]);
+  const surveySubjects = useMemo(() => [
+    ...(investigation ? objectTargets : room.hotspots).map(spot => spot.focusPosition).filter(Boolean),
+    ...staged.map(npc => [npc.position[0], npc.position[1] + 1.57 * appearances[npc.npcId].stature, npc.position[2]]),
+  ], [investigation, objectTargets, room.hotspots, staged, appearances]);
+  const surveyBearing = useRef({ subject: null, yaw: 0, pitch: 0 });
   const player = useRef(null);
   const actualMovement = useRef({ distance: 0, reported: false });
   const objectCollisionState = useRef(createInvestigationCollisionState());
@@ -547,11 +607,15 @@ function World({ caseData, zoneId, manifest, investigation = null, lang = 'zh', 
   const previousTarget = useRef('');
   const [nearbyKey, setNearbyKey] = useState('');
   const { camera, invalidate, size } = useThree();
-  const cameraState = useMemo(() => ({ target: new Vector3(), desired: new Vector3(), boom: new Vector3(), direction: new Vector3(), smoothTarget: new Vector3(), framing: { target: [0, 0, 0], distance: 0, yaw: 0, pitch: 0 }, distance: 0, initialized: false, viewShift: -1, width: 0, height: 0 }), []);
+  const cameraState = useMemo(() => ({
+    target: new Vector3(), desired: new Vector3(), boom: new Vector3(), direction: new Vector3(), smoothTarget: new Vector3(),
+    framing: { target: [0, 0, 0], distance: 0, yaw: 0, pitch: 0 }, distance: 0, initialized: false,
+    wasBriefing: false, viewShift: -1, width: 0, height: 0,
+  }), []);
   const selected = staged.find(npc => npc.npcId === selectedNpcId);
 
   useEffect(() => {
-    input.current.stopMotion = () => stopLocomotion(player.current);
+    input.current.stopMotion = () => { stopLocomotion(player.current); player.current.surveyWalk = false; };
     if (nearbyRef.current) live.current.onNearbyChange?.(null);
     nearbyRef.current = null;
     // Fiber may render a frame before this passive effect. Invalidate its
@@ -595,12 +659,14 @@ function World({ caseData, zoneId, manifest, investigation = null, lang = 'zh', 
       const movement = cameraRelativeMovement(intent.controls, orbit.current.yaw, intent.direction);
       const walkingSpeed = manifest.characters.detective.locomotion.speed;
       const sprinting = Boolean(intent.controls.sprint && Math.hypot(movement[0], movement[1]) > 0);
+      const surveyWalk = Boolean(touch.surveyWalk && !sprinting);
       stepLocomotion(state, movement, delta, movementRoom, {
         reducedMotion: live.current.reducedMotion,
-        speed: sprinting ? SPRINT_SPEED : walkingSpeed,
+        speed: sprinting ? SPRINT_SPEED : surveyWalk ? SURVEY_WALK_SPEED : walkingSpeed,
         sprinting,
       });
-    } else stopLocomotion(state);
+      state.surveyWalk = Boolean(surveyWalk && state.walking);
+    } else { stopLocomotion(state); state.surveyWalk = false; }
     // Input alone cannot complete the movement tutorial: collisions and pauses
     // may leave a held direction without any actual travel.
     if (!actualMovement.current.reported && state.distance > 0) {
@@ -610,6 +676,8 @@ function World({ caseData, zoneId, manifest, investigation = null, lang = 'zh', 
         live.current.onActualMove?.();
       }
     }
+    state.surveyFocus = state.walking && !state.sprinting && movingAllowed && !live.current.reducedMotion
+      ? surveyFocusAhead(state.position, state.rotationY, surveySubjects, surveyBearing.current) : null;
     const target = nearestTarget(state.position, targets);
     const key = targetKey(target);
     nearbyRef.current = target;
@@ -621,7 +689,11 @@ function World({ caseData, zoneId, manifest, investigation = null, lang = 'zh', 
 
     const view = cameraState;
     const spot = (investigation ? objectTargets : room.hotspots).find(spot => spot.id === live.current.focusTargetId);
-    const { distance, yaw, pitch } = fieldFraming({ position: state.position, yaw: orbit.current.yaw, pitch: orbit.current.pitch, aspect: 'aspect' in camera ? camera.aspect : 1.6, contact: live.current.paused ? selected : null, focus: live.current.paused ? spot?.focusPosition : null, overview: live.current.overview }, view.framing);
+    const { distance, yaw, pitch } = fieldFraming({
+      position: state.position, actorYaw: state.rotationY, yaw: orbit.current.yaw, pitch: orbit.current.pitch,
+      aspect: 'aspect' in camera ? camera.aspect : 1.6, contact: live.current.paused ? selected : null,
+      focus: live.current.paused ? spot?.focusPosition : null, overview: live.current.overview,
+    }, view.framing);
     // Portrait panels occupy the bottom half; lift the composition without moving its collision target.
     const shift = 'aspect' in camera && camera.aspect < 1.1 && (live.current.overview || (live.current.paused && (selected || spot))) ? (spot ? .26 : .20) : 0;
     const width = size?.width || 900, height = size?.height || 900;
@@ -634,7 +706,10 @@ function World({ caseData, zoneId, manifest, investigation = null, lang = 'zh', 
     view.desired.set(view.target.x + Math.sin(yaw) * Math.cos(pitch) * distance, view.target.y + Math.sin(pitch) * distance, view.target.z + Math.cos(yaw) * Math.cos(pitch) * distance);
     // Open cutaway walls are camera space. Solid walls/furniture still constrain the boom.
     view.desired.y = MathUtils.clamp(view.desired.y, 1.65, 8.5);
-    const snap = live.current.reducedMotion || !view.initialized;
+    // Cut between opposite camera positions so the boom never crosses the
+    // actor's head. Subsequent inspections still ease continuously.
+    const snap = live.current.reducedMotion || !view.initialized || view.wasBriefing !== live.current.overview;
+    view.wasBriefing = live.current.overview;
     const cameraActive = !live.current.suspended && input.current.windowActive && !document.hidden;
     if (snap) { view.boom.copy(view.desired); view.smoothTarget.copy(view.target); }
     else if (cameraActive) {
@@ -653,6 +728,11 @@ function World({ caseData, zoneId, manifest, investigation = null, lang = 'zh', 
       camera.position.copy(view.smoothTarget).addScaledVector(view.direction, Math.max(0.01, view.distance));
     }
     camera.lookAt(view.smoothTarget);
+    if (controlsRef.current?.updateBearing && !live.current.suspended) {
+      const goal = investigation?.current_goal_target;
+      const viewYaw = Math.atan2(view.direction.x, view.direction.z);
+      controlsRef.current.updateBearing(state.position, viewYaw, objectTargets, goal?.zone_id === zoneId ? goal?.target_id : null);
+    }
     view.initialized = true;
     // The investigation owner periodically persists this position-only
     // snapshot, including on pagehide before React unmounts the scene.
@@ -671,17 +751,20 @@ function World({ caseData, zoneId, manifest, investigation = null, lang = 'zh', 
     );
     const animationActive = !live.current.reducedMotion && Boolean(selectedNpcId || interactionNpcId);
     if (!live.current.suspended && !document.hidden && input.current.windowActive
-      && (state.walking || orbitPending || cameraSettling || animationActive)) invalidate();
+      && (state.walking || state.turning || orbitPending || cameraSettling || animationActive)) invalidate();
   }, -1);
 
   return <>
     <FieldLighting sceneName={sceneName} room={room} quality={quality} />
-    <RoomModel gltf={roomGltf} quality={quality} />
-    <FootShadow position={player.current.position} player={player} />
+    {live.current.overview && <group position={player.current.position} rotation={[0, player.current.rotationY, 0]}>
+      <pointLight position={[.64, 2.01, .97]} color="#ffc17c" intensity={5.4} distance={2.8} decay={2} />
+      <pointLight position={[-.82, 1.83, -.52]} color="#95d4ff" intensity={3.7} distance={2.5} decay={2} />
+    </group>}
+    <RoomModel gltf={roomGltf} quality={quality} sceneName={sceneName} />
     {!investigation && <FieldFeedback room={room} progress={progress} focusedId={live.current.focusTargetId} focusedType={focusTargetType} sceneName={sceneName} caseData={caseData} zoneId={zoneId} />}
     {investigation && <InvestigationProps targets={objectTargets} nearbyKey={nearbyKey} focusedId={live.current.focusTargetId} lang={lang} shadows={quality.shadows} />}
     <Avatar role="detective" position={player.current.position} rotationY={player.current.rotationY} player={player} interacting={Boolean(interactionNpc)} interactionTarget={interactionTarget} locomotion={manifest.characters.detective.locomotion} gait={manifest.characters.detective.gait} live={live} input={input} quality={quality} />
-    {staged.map(npc => <group key={npc.npcId}><FootShadow position={npc.position} scale={appearances[npc.npcId].stature} /><Avatar role={npc.role} position={npc.position} rotationY={npc.rotationY} talking={npc.npcId === (speakerNpcId === undefined ? selectedNpcId : speakerNpcId)} interacting={npc.npcId === interactionNpcId || npc.npcId === selectedNpcId} targetPosition={player} appearance={appearances[npc.npcId]} emotion={npcEmotionLevels[npc.npcId] || 'calm'} locomotion={manifest.characters[npc.role].locomotion} gait={manifest.characters[npc.role].gait} live={live} input={input} quality={quality} /></group>)}
+    {staged.map(npc => <group key={npc.npcId}><Avatar role={npc.role} position={npc.position} rotationY={npc.rotationY} talking={npc.npcId === (speakerNpcId === undefined ? selectedNpcId : speakerNpcId)} interacting={npc.npcId === interactionNpcId || npc.npcId === selectedNpcId} targetPosition={player} appearance={appearances[npc.npcId]} emotion={npcEmotionLevels[npc.npcId] || 'calm'} locomotion={manifest.characters[npc.role].locomotion} gait={manifest.characters[npc.role].gait} live={live} input={input} quality={quality} /></group>)}
     {targets.map(target => <HotspotRing key={targetKey(target)} target={target} nearby={targetKey(target) === nearbyKey} selected={target.kind === 'npc' && target.npcId === selectedNpcId} />)}
   </>;
 }
@@ -737,7 +820,7 @@ export default function TheaterScene({ caseData, zoneId, investigation = null, s
   useExplorationFocus(viewport, readyRoom === roomKey && !paused && !suspended);
 
   // Fiber always mounts native canvas fallback content, including on working WebGL devices.
-  return <div ref={viewport} data-theater-dpr={settings.dpr} data-theater-shadows={String(settings.shadows)} tabIndex={0} role="group" aria-label={zh ? '3D 侦探现场：WASD 或方向键移动，按住 R 疾跑，拖动视角，E 交互；关闭面板后可直接继续移动' : '3D detective scene: WASD or arrows to move, hold R to sprint, drag to orbit, E to interact; movement is ready after closing panels'} style={{ position: 'relative', width: '100%', height: '100%', minHeight: 320, touchAction: 'none', outlineOffset: -3 }}>
+  return <div ref={viewport} data-theater-dpr={settings.dpr} data-theater-shadows={String(settings.shadows)} tabIndex={0} role="group" aria-label={zh ? '3D 侦探现场：WASD 或方向键移动，C 切换勘查步，按住 R 暂时疾跑，拖动视角，E 交互；关闭面板后可直接继续移动' : '3D detective scene: WASD or arrows to move, C toggles survey walk, hold R to sprint temporarily, drag to orbit, E to interact; movement is ready after closing panels'} style={{ position: 'relative', width: '100%', height: '100%', minHeight: 320, touchAction: 'none', outlineOffset: -3 }}>
     {manifest && <Canvas frameloop="demand" dpr={[1, settings.dpr]} shadows={settings.shadows} gl={{ antialias: settings.antialias, alpha: false, powerPreference: 'low-power' }} camera={{ position: [0, 3.2, 6], fov: 52, near: 0.06, far: 70 }} aria-label={zh ? '以第三人称探索案件现场' : 'Explore the case scene in third person'} fallback={<p>{zh ? '三维案件现场画面。可使用现场调查台核验物件，或切换文字模式探索。' : '3D case scene. Use the field desk to verify objects, or explore in text mode.'}</p>}>
       <RendererLifecycle live={live} input={input} suspended={suspended} />
       <AdaptiveQuality sampler={sampler} live={live} input={input} viewport={viewport} onTierChange={setAutoTier} />

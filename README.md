@@ -4,6 +4,8 @@
 
 **在线体验：** [terminal-detective-codex.terminal-detective.workers.dev](https://terminal-detective-codex.terminal-detective.workers.dev/)
 
+[更新日志](CHANGELOG.md) · 按日期查看玩法、界面、角色动作和工程改动。
+
 ## 核心玩法：现场调查版本 2
 
 ```text

@@ -1,5 +1,8 @@
 import { AnimationClip, Matrix3, Matrix4, Vector3 } from 'three';
-import { MAX_FRAME_DELTA, PLAYER_RADIUS, WALK_SPEED, movePlayer } from './theaterWorld.js';
+import { MAX_FRAME_DELTA, PLAYER_RADIUS, SPRINT_SPEED, SURVEY_WALK_SPEED, WALK_SPEED, movePlayer } from './theaterWorld.js';
+import { advanceTheaterHeading } from './theaterHeading.js';
+import { createFootwork, resetFootwork, advanceFootwork, applyFootwork } from './theaterFootwork.js';
+import { createSprintRecoveryClip, createSurveyWalkClip, SURVEY_WALK_STRIDE } from './theaterSurveyWalk.js';
 
 const soleCache = new WeakMap();
 // The authored clip keeps the planted sole within a 0.42 m forward stride at
@@ -24,7 +27,7 @@ const smoothBlend = value => {
 };
 
 function locomotionTrack(track) {
-  return /^(?:Root|Hips|(?:Coat|Thigh|Shin|Foot)\.?[LR])\./.test(track.name);
+  return /^(?:Root|Hips|(?:Coat(?:Tip)?|Thigh|Shin|Foot)\.?[LR])\./.test(track.name);
 }
 
 function gaitContact(phase, gait) {
@@ -49,6 +52,15 @@ function gaitContact(phase, gait) {
 
 function writeContactState(animation, phase, gait) {
   const contact = gaitContact(phase, gait);
+  // The field stride can include suspension, pivoting and a final gathering
+  // step. The source clip's fixed stance window cannot describe those poses.
+  if (animation.footwork) {
+    const support = animation.footwork.support;
+    contact.support = support;
+    contact.left = support === 'left' || support === 'double';
+    contact.right = support === 'right' || support === 'double';
+    contact.safe = support !== 'none';
+  }
   animation.gaitPhase = contact.phase;
   // `walkPhase` and `contactPhaseValue` are aliases kept intentionally small
   // so consumers can inspect the normalized clip phase without knowing the
@@ -151,7 +163,8 @@ export function createFootLock(model) {
  * would visually move the actor after input has already stopped it.
  */
 export function updateFootLock(lock, animation, model = lock?.model, { delta = 0, enabled = true, stationary = false } = {}) {
-  if (!lock || !model) return;
+  // A planned stride already has world-space contacts for both shoes.
+  if (!lock || !model || animation?.footwork) return;
   const elapsed = Number.isFinite(delta) ? Math.max(0, Math.min(delta, MAX_FRAME_DELTA)) : 0;
   if (!elapsed) return;
   const parent = model.parent || lock.parent;
@@ -246,6 +259,9 @@ export function stopLocomotion(state, decayDelta = 0) {
   state.walking = false;
   state.sprinting = false;
   state.turnRate = 0;
+  state.turnRemaining = 0;
+  state.headingVelocity = 0;
+  state.turning = false;
   state.visualTurnRate = decayDelta > 0
     ? (state.visualTurnRate || 0) * Math.exp(-decayDelta * 12)
     : 0;
@@ -261,8 +277,37 @@ export function stepLocomotion(state, direction, rawDelta, room, {
   const delta = Number.isFinite(rawDelta) ? Math.max(0, Math.min(rawDelta, MAX_FRAME_DELTA)) : 0;
   const magnitude = Math.hypot(direction[0], direction[1]);
   if (!allowed || !delta || !magnitude) { stopLocomotion(state, delta); return state; }
-  const targetX = direction[0] / magnitude * speed;
-  const targetZ = direction[1] / magnitude * speed;
+  const requestedX = direction[0] / magnitude;
+  const requestedZ = direction[1] / magnitude;
+  state.stepDirection ||= [0, 0];
+  state.probePosition ||= [0, 0, 0];
+  state.stepDirection[0] = requestedX;
+  state.stepDirection[1] = requestedZ;
+  // Anticipate the requested direction before accelerating. A collision probe
+  // supplies the reachable wall-slide tangent; turning toward the raw input
+  // would otherwise keep the body facing into furniture while moving along it.
+  const reachable = movePlayer(state.position, state.stepDirection, delta, room, PLAYER_RADIUS, speed, state.probePosition);
+  const reachableX = reachable[0] - state.position[0];
+  const reachableZ = reachable[2] - state.position[2];
+  const reachableDistance = Math.hypot(reachableX, reachableZ);
+  let alignment = 1;
+  if (reachableDistance / delta > .015) {
+    const heading = Math.atan2(reachableX, reachableZ);
+    advanceTheaterHeading(state, heading, delta, { reducedMotion });
+    const difference = Math.atan2(Math.sin(heading - state.rotationY), Math.cos(heading - state.rotationY));
+    // This heading includes wall sliding. The foot planner can anticipate
+    // a turn before the rotation spring builds any visible speed.
+    state.turnRemaining = reducedMotion ? 0 : difference;
+    alignment = reducedMotion ? 1 : Math.max(0, Math.cos(difference)) ** 2;
+    state.turning = !reducedMotion && (Math.abs(difference) > .001 || Math.abs(state.headingVelocity) > .01);
+  } else {
+    state.turnRate = 0;
+    state.turnRemaining = 0;
+    state.headingVelocity = 0;
+    state.turning = false;
+  }
+  const targetX = requestedX * speed * alignment;
+  const targetZ = requestedZ * speed * alignment;
   let oldX = state.velocityX || 0;
   let oldZ = state.velocityZ || 0;
   // A sprint release changes the requested speed immediately. Limit the
@@ -281,13 +326,32 @@ export function stepLocomotion(state, direction, rawDelta, room, {
   state.velocityZ = targetZ + (oldZ - targetZ) * decay;
   // Integrate the exponential analytically so acceleration travels equally at 30/60/144 Hz.
   const average = reducedMotion ? 0 : (1 - decay) / (12 * delta);
-  const averageX = targetX + (oldX - targetX) * average;
-  const averageZ = targetZ + (oldZ - targetZ) * average;
-  state.stepDirection ||= [0, 0];
+  let averageX = targetX + (oldX - targetX) * average;
+  let averageZ = targetZ + (oldZ - targetZ) * average;
+  if (!reducedMotion) {
+    // Retain the short braking path through a turn, but never carry the actor
+    // backwards once its body has pivoted past that old direction of travel.
+    const facingX = Math.sin(state.rotationY);
+    const facingZ = Math.cos(state.rotationY);
+    const backwards = Math.min(0, averageX * facingX + averageZ * facingZ);
+    averageX -= facingX * backwards;
+    averageZ -= facingZ * backwards;
+    const remainingBackwards = Math.min(0, state.velocityX * facingX + state.velocityZ * facingZ);
+    state.velocityX -= facingX * remainingBackwards;
+    state.velocityZ -= facingZ * remainingBackwards;
+  }
   state.nextPosition ||= [0, 0, 0];
   state.stepDirection[0] = averageX / speed;
   state.stepDirection[1] = averageZ / speed;
   const next = movePlayer(state.position, state.stepDirection, delta, room, PLAYER_RADIUS, speed, state.nextPosition);
+  if (!reducedMotion && (next[0] - state.position[0]) * Math.sin(state.rotationY)
+    + (next[2] - state.position[2]) * Math.cos(state.rotationY) < -1e-10) {
+    // Axis sliding can remove the forward part of a valid braking vector.
+    // Hold at that corner until the pivot catches up rather than walking
+    // backwards along the remaining axis.
+    next[0] = state.position[0];
+    next[2] = state.position[2];
+  }
   const dx = next[0] - state.position[0];
   const dz = next[2] - state.position[2];
   state.distance = Math.hypot(dx, dz);
@@ -300,26 +364,19 @@ export function stepLocomotion(state, direction, rawDelta, room, {
   if (state.walking) {
     state.nextPosition = state.position;
     state.position = next;
-    const angle = Math.atan2(dx, dz);
-    const difference = Math.atan2(Math.sin(angle - state.rotationY), Math.cos(angle - state.rotationY));
-    const turn = difference * (reducedMotion ? 1 : 1 - Math.exp(-delta * 18));
-    state.rotationY += turn;
-    state.turnRate = turn / delta;
-    const turnBlend = reducedMotion ? 1 : 1 - Math.exp(-delta * 16);
-    state.visualTurnRate = (state.visualTurnRate || 0) + (state.turnRate - (state.visualTurnRate || 0)) * turnBlend;
   } else {
     state.speed = 0;
     state.distance = 0;
-    state.turnRate = 0;
-    state.visualTurnRate = (state.visualTurnRate || 0) * Math.exp(-delta * 12);
   }
+  const turnBlend = reducedMotion ? 1 : 1 - Math.exp(-delta * 16);
+  state.visualTurnRate = (state.visualTurnRate || 0) + (state.turnRate - (state.visualTurnRate || 0)) * turnBlend;
   // Remove velocity into blocked axes; held keys cannot accumulate a release lurch.
   if (Math.abs(dx) < Math.abs(averageX * delta) * 0.1) state.velocityX = 0;
   if (Math.abs(dz) < Math.abs(averageZ * delta) * 0.1) state.velocityZ = 0;
   return state;
 }
 
-export function createAvatarAnimation(mixer, clips, gait = {}) {
+export function createAvatarAnimation(mixer, clips, gait = {}, actor = null) {
   // A departing conversation should lower the arm while the legs can already
   // walk. Keep the pelvis/legs/coat independent of the upper-body Talk fade.
   // Small non-skeletal clips used by other callers keep their original shape.
@@ -329,14 +386,26 @@ export function createAvatarAnimation(mixer, clips, gait = {}) {
     ? new AnimationClip(clip.name, clip.duration, clip.tracks.filter(track => !locomotionTrack(track))) : clip)]));
   const locomotionActions = layered ? Object.fromEntries(clips.filter(clip => clip.name !== 'Talk')
     .map(clip => [clip.name, mixer.clipAction(new AnimationClip(`${clip.name}:Locomotion`, clip.duration, clip.tracks.filter(locomotionTrack)))])) : null;
+  const walk = clips.find(clip => clip.name === 'Walk');
+  const footwork = layered && walk ? createFootwork(mixer.getRoot(), actor) : null;
+  const surveyClip = layered && !footwork ? createSurveyWalkClip(mixer.getRoot(), walk, gait) : null;
+  const sprintClip = layered && !footwork ? createSprintRecoveryClip(mixer.getRoot(), walk, gait) : null;
+  const sprintAction = sprintClip ? mixer.clipAction(sprintClip).setEffectiveWeight(0).play() : null;
+  const surveyAction = surveyClip ? mixer.clipAction(surveyClip).setEffectiveWeight(0).play() : null;
   for (const [name, action] of Object.entries(actions)) action.setEffectiveWeight(name === 'Idle' ? 1 : 0).play();
   if (locomotionActions) for (const [name, action] of Object.entries(locomotionActions)) action.setEffectiveWeight(name === 'Idle' ? 1 : 0).play();
   const walkDuration = actions.Walk?.getClip().duration || 1;
   const gaitProfile = { ...DEFAULT_GAIT, ...gait };
   const animation = {
     mixer,
+    footwork,
     actions,
     locomotionActions,
+    surveyAction,
+    surveyWeight: 0,
+    sprintAction,
+    sprintWeight: 0,
+    _surveyTarget: false,
     walkWeight: 0,
     talkWeight: 0,
     talking: false,
@@ -373,12 +442,13 @@ export function createAvatarAnimation(mixer, clips, gait = {}) {
  * a support-foot correction may move the character after input is released.
  * @param {object} animation
  * @param {number} rawDelta
- * @param {{speed?: number, distance?: number, authoredSpeed?: number, talking?: boolean, frozen?: boolean, reducedMotion?: boolean, gait?: {stance?: number, heelEnd?: number, toeStart?: number, swingLift?: number}}} [options]
+ * @param {{speed?: number, distance?: number, authoredSpeed?: number, surveyWalk?: boolean, talking?: boolean, frozen?: boolean, reducedMotion?: boolean, gait?: {stance?: number, heelEnd?: number, toeStart?: number, swingLift?: number}}} [options]
  */
 export function updateAvatarAnimation(animation, rawDelta, {
   speed = 0,
   distance,
   authoredSpeed = WALK_SPEED,
+  surveyWalk = false,
   talking = false,
   frozen = false,
   reducedMotion = false,
@@ -386,6 +456,12 @@ export function updateAvatarAnimation(animation, rawDelta, {
 } = {}) {
   const delta = Number.isFinite(rawDelta) ? Math.max(0, Math.min(rawDelta, MAX_FRAME_DELTA)) : 0;
   if (frozen) return;
+  const footwork = animation.footwork;
+  if (footwork?.active && !delta && !reducedMotion) return;
+  if (footwork) {
+    resetFootwork(footwork);
+    advanceFootwork(footwork, delta, speed, surveyWalk, reducedMotion);
+  }
   const currentGait = animation.gait || DEFAULT_GAIT;
   if (gait) {
     const stance = Number.isFinite(gait.stance) ? gait.stance : currentGait.stance;
@@ -403,19 +479,26 @@ export function updateAvatarAnimation(animation, rawDelta, {
   animation.walkDuration = walkDuration;
   const blend = reducedMotion ? 1 : 1 - Math.exp(-delta * 18);
   const walking = speed > LOCOMOTION_EPSILON && !reducedMotion;
+  if (walking) animation._surveyTarget = Boolean(surveyWalk && animation.surveyAction);
+  // Keep the selected lower-body pose through the no-travel stop envelope.
+  // A preference reset while stopping must not lengthen a planted short step.
+  const targetSurvey = walking || animation.walkWeight > .001 ? Number(animation._surveyTarget) : 0;
+  animation.surveyWeight = reducedMotion ? 0 : animation.surveyWeight
+    + (targetSurvey - animation.surveyWeight) * (1 - Math.exp(-delta * 10));
+  if (Math.abs(animation.surveyWeight - targetSurvey) < 1e-6) animation.surveyWeight = targetSurvey;
   const hadWalk = animation._wasWalking || animation.walkWeight > .001;
   const activeTalk = Boolean(talking && !walking && !reducedMotion);
 
   // Keep the public contact state synchronized even when a caller changes the
   // action time (for example, deterministic appearance phase setup).
   const prePhase = walkAction ? wrapPhase(walkAction.time / walkDuration) : animation.gaitPhase;
-  writeContactState(animation, prePhase, profile);
+  if (!footwork) writeContactState(animation, prePhase, profile);
 
   if (walking) {
     if (!animation._wasWalking && hadWalk) {
       // Resume from the held pose, rather than letting stale stop factors
       // briefly reduce the gait weight again when a direction is re-pressed.
-      animation.startBlend = Math.sqrt(animation.walkWeight);
+      animation.startBlend = animation.walkWeight;
       animation.stopBlend = 1 - animation.startBlend;
     }
     animation.locomotionState = hadWalk ? 'walking' : 'starting';
@@ -433,9 +516,22 @@ export function updateAvatarAnimation(animation, rawDelta, {
   }
 
   const authored = Math.max(.001, Math.abs(authoredSpeed));
-  const targetWeight = walking ? Math.min(1, speed / authored * 1.35) : 0;
+  const surveyWeight = animation.surveyWeight;
+  // Derive intensity from collision-resolved speed. Releasing or hitting a
+  // wall holds the current recovery pose through the existing stop envelope.
+  const sprintTarget = animation.sprintAction && !surveyWalk
+    ? smoothBlend(clamp01((speed - WALK_SPEED) / (SPRINT_SPEED - WALK_SPEED))) : 0;
+  if (reducedMotion || !walking && animation.walkWeight <= .001) animation.sprintWeight = 0;
+  else if (walking) animation.sprintWeight += (sprintTarget - animation.sprintWeight) * -Math.expm1(-13 * delta);
+  const sprintWeight = animation.sprintWeight * (1 - surveyWeight);
+  const gaitSpeed = authored + (SURVEY_WALK_SPEED - authored) * surveyWeight;
+  const gaitStride = authored * walkDuration + (SURVEY_WALK_STRIDE - authored * walkDuration) * surveyWeight;
+  const targetWeight = walking ? Math.min(1, speed / gaitSpeed * 1.35) : 0;
   // Blend the pose without allowing the no-input transition to take a step.
-  const transitionWeight = animation.startBlend * (1 - animation.stopBlend);
+  // One start envelope is enough: multiplying two envelopes and damping the
+  // result again lets the root travel while the legs still look like Idle.
+  // Speed already eases in physically, so let that envelope reveal the stride.
+  const transitionWeight = animation.startBlend;
   // A quick re-press accelerates from zero but already has a visible stride.
   // Keep that pose contribution while the distance-driven phase speeds up;
   // reducing it to the first frame's low speed would twitch back toward Idle.
@@ -448,7 +544,7 @@ export function updateAvatarAnimation(animation, rawDelta, {
     animation.talkTransitions.push({ elapsed: 0, change: Number(activeTalk) - Number(animation.talking) });
   }
   animation.talking = activeTalk;
-  if (walking) animation.walkWeight += (desiredWalkWeight - animation.walkWeight) * blend;
+  if (walking) animation.walkWeight = desiredWalkWeight;
   else animation.walkWeight = animation.walkStopStart * (1 - animation.stopBlend);
   // Superpose unfinished target changes instead of restarting the curve on
   // every click. This is a positive smoothing kernel over the 0/1 signal:
@@ -474,26 +570,42 @@ export function updateAvatarAnimation(animation, rawDelta, {
   // resolution is available. It keeps the visual step cadence tied to actual
   // travel instead of requested velocity.
   const hasDistance = Number.isFinite(distance) && distance >= 0;
-  const distanceAdvance = hasDistance ? distance / authored : 0;
-  const upperWalkWeight = animation.walkWeight * (1 - animation.talkWeight);
+  const distanceAdvance = hasDistance ? distance / gaitStride * walkDuration : 0;
+  const shoulderWeight = animation.walkWeight * (footwork?.armDrive ?? 1);
+  const upperWalkWeight = shoulderWeight * (1 - animation.talkWeight);
   animation.actions.Walk.setEffectiveWeight(upperWalkWeight)
-    .setEffectiveTimeScale(walking && !hasDistance ? speed / authored : 0)
+    .setEffectiveTimeScale(walking && !hasDistance ? speed / gaitStride * walkDuration : 0)
     .play();
   animation.actions.Talk.setEffectiveWeight(animation.talkWeight).setEffectiveTimeScale(activeTalk ? 1 : 0).play();
-  animation.actions.Idle.setEffectiveWeight((1 - animation.walkWeight) * (1 - animation.talkWeight)).play();
-  if (walking && hasDistance && walkAction) {
+  animation.actions.Idle.setEffectiveWeight((1 - shoulderWeight) * (1 - animation.talkWeight)).play();
+  if (footwork?.active && walkAction) {
+    walkAction.time = footwork.bodyPhase * walkDuration;
+    walkAction.setEffectiveTimeScale(0);
+  } else if (walking && hasDistance && walkAction) {
     walkAction.time = wrapPhase((walkAction.time + distanceAdvance) / walkDuration) * walkDuration;
   }
   if (animation.locomotionActions) for (const [name, action] of Object.entries(animation.locomotionActions)) {
     const source = animation.actions[name];
     action.time = source.time;
     action.setEffectiveTimeScale(source.getEffectiveTimeScale())
-      .setEffectiveWeight(name === 'Walk' ? animation.walkWeight : 1 - animation.walkWeight).play();
+      .setEffectiveWeight(name === 'Walk' ? animation.walkWeight * (1 - surveyWeight - sprintWeight) : 1 - animation.walkWeight).play();
+  }
+  if (animation.sprintAction) {
+    animation.sprintAction.time = walkAction.time;
+    animation.sprintAction.setEffectiveTimeScale(walkAction.getEffectiveTimeScale())
+      .setEffectiveWeight(animation.walkWeight * sprintWeight).play();
+  }
+  if (animation.surveyAction) {
+    const duration = animation.surveyAction.getClip().duration;
+    animation.surveyAction.time = walkAction.time / walkDuration * duration;
+    animation.surveyAction.setEffectiveTimeScale(walkAction.getEffectiveTimeScale() * duration / walkDuration)
+      .setEffectiveWeight(animation.walkWeight * surveyWeight).play();
   }
   // Evaluate the pose at this frame's phase before contact/foot-lock consumers
   // run. Advancing after update leaves the bones one frame behind the root.
   animation.mixer.update(reducedMotion ? 0 : delta);
-  if (walkAction) writeContactState(animation, walkAction.time / walkDuration, profile);
+  if (walkAction) writeContactState(animation, footwork?.phase ?? walkAction.time / walkDuration, profile);
+  if (footwork) applyFootwork(footwork, animation);
   animation._wasWalking = walking;
   if (!walking && animation.stopBlend > .999) animation.locomotionState = 'idle';
 }

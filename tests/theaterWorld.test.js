@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ALL_CASES } from '../src/game/caseData.js';
 import { createInitialGameState } from '../src/game/gameState.js';
-import { SCENE_FILES, SCENE_INTERACTION_PROFILES, CHARACTER_FILES, PLAYER_RADIUS, MAX_FRAME_DELTA, WALK_SPEED, sceneForZone, sceneInteractionProfile, validateTheaterManifest, withNpcColliders, isWalkable, cameraRelativeMovement, movePlayer, characterRole, stageNpcs, interactionTargets, targetKey, nearestTarget, interactionIntent, restoreSpatial, isViewportKeyTarget } from '../src/game/theaterWorld.js';
+import { SCENE_FILES, SCENE_INTERACTION_PROFILES, CHARACTER_FILES, PLAYER_RADIUS, MAX_FRAME_DELTA, WALK_SPEED, sceneForZone, sceneInteractionProfile, validateTheaterManifest, withNpcColliders, isWalkable, cameraRelativeMovement, movePlayer, characterRole, stageNpcs, interactionTargets, targetKey, nearestTarget, interactionIntent, restoreSpatial, isViewportKeyTarget, surveyFocusAhead } from '../src/game/theaterWorld.js';
 
 function manifest() {
   return {
@@ -24,6 +24,16 @@ function freeze(value) {
   return value;
 }
 function close(actual, expected, tolerance = 1e-8) { assert.ok(Math.abs(actual - expected) < tolerance, `${actual} != ${expected}`); }
+
+test('a survey glance tracks the nearby tabletop through a turn and releases it behind the detective', () => {
+  const origin = [0, 0, 0], desk = [.65, .95, -1.2], person = [-.73, 1.65, -1.3];
+  const focus = { subject: null, yaw: 0, pitch: 0 };
+  const points = [desk, person, [0, .7, -4], [0, 1.6, .2]];
+  assert.equal(surveyFocusAhead(origin, Math.PI, points, focus)?.subject, desk);
+  assert.ok(focus.yaw < 0 && focus.pitch > 0, 'the desk is below eye level and to the left');
+  assert.equal(surveyFocusAhead(origin, -Math.PI + .04, points, focus)?.subject, desk);
+  assert.equal(surveyFocusAhead(origin, 0, points, focus), null);
+});
 
 test('authored first-case scenes and semantic variants map to local allowlisted GLBs; generic rooms use office', () => {
   for (const [zone, scene] of Object.entries({ zone_datacenter: 'datacenter', zone_lobby: 'lobby', zone_lab: 'laboratory', zone_balcony: 'balcony', zone_server: 'datacenter', zone_lab_core: 'laboratory', zone_archive_lab: 'laboratory', zone_restoration_lab: 'laboratory', zone_laboratory: 'laboratory', 'DATA-CENTER': 'datacenter', zone_backroom: 'office', zone_lounge: 'office', zone_collaboration: 'office' })) assert.equal(sceneForZone(zone), scene);
@@ -278,7 +288,7 @@ test('renderer uses local GLBs, skinned clones, animations and intent-only focus
   assert.match(source, /webglcontextlost/);
   assert.match(source, /const background = live.current.suspended \|\|/);
   assert.match(source, /const cameraSettling = cameraActive/);
-  assert.match(source, /state.walking \|\| orbitPending \|\| cameraSettling \|\| animationActive/);
+  assert.match(source, /state.walking \|\| state.turning \|\| orbitPending \|\| cameraSettling \|\| animationActive/);
   assert.doesNotMatch(source, /if \(!live.current.suspended && !document.hidden && input.current.windowActive\) invalidate\(\)/);
   assert.match(source, /useEffect\(\(\) => \{ if \(!suspended\) invalidate\(\); \}, \[suspended, invalidate\]\)/);
   assert.match(source, /visibilitychange/);

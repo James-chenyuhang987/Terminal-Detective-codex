@@ -1,0 +1,2224 @@
+{
+  "version": 11,
+  "baseline": 10,
+  "date": "2026-12-15",
+  "timeZone": "Asia/Singapore",
+  "scope": "Local field detective. Existing flat-floor rooms, original detective rig. All input samples were replayed on the same model, with identical headings and translation on V10 and V11.",
+  "unchanged": {
+    "verifiedAgainst": "../validation-noir-v9/validation.json",
+    "geometryAndManifest": [
+      "balcony.glb",
+      "datacenter.glb",
+      "detective.glb",
+      "investigation-props.glb",
+      "laboratory.glb",
+      "lobby.glb",
+      "office.glb",
+      "scientist.glb",
+      "security.glb",
+      "witness.glb",
+      "manifest.json"
+    ],
+    "editableSource": {
+      "art/theater/terminal-detective-noir-v9.blend": {
+        "bytes": 3571042,
+        "sha256": "1519a072bdb86db7eb73f65c72660376360597fec4e0146eab4fda154df3a402"
+      }
+    },
+    "detective": {
+      "bytes": 1156756,
+      "sha256": "e27ac62a9bf2ab71b3dca3f9e55d19725f345832c3114cdd687694415f66f06e"
+    },
+    "sourceAndBuildAssetHashesMatch": true
+  },
+  "comparisons": {
+    "navigationSamplesMatched": 216406,
+    "turns": {
+      "method": "Per foot, for consecutive frames when either sole edge is below 0.1 mm on both frames, accumulate the shorter of the heel and toe displacements in world space. Sum both feet for the first second after the turn command, including the first frame pair. This proxy includes intentional pivots and allowed corrections at reach limits.",
+      "units": "Distances in metres. Speed in m/s. Positive sign for increasing yaw. Sampling at 30, 60 and 144 Hz. Each group uses 12 forward lead-ins of round((1.12 + trial * 0.083) * Hz) samples, trial 0 to 11. Both directions are exercised for all three angles. The summary averages the six group means per pace and angle.",
+      "trials": 648,
+      "groupsImproved": 54,
+      "totalGroups": 54,
+      "summary": [
+        {
+          "speed": 0.82,
+          "degrees": 45,
+          "v10": 0.07681,
+          "v11": 0.01522,
+          "reductionPercent": 80.2
+        },
+        {
+          "speed": 0.82,
+          "degrees": 90,
+          "v10": 0.167998,
+          "v11": 0.061153,
+          "reductionPercent": 63.6
+        },
+        {
+          "speed": 0.82,
+          "degrees": 180,
+          "v10": 0.314291,
+          "v11": 0.077776,
+          "reductionPercent": 75.3
+        },
+        {
+          "speed": 1.4,
+          "degrees": 45,
+          "v10": 0.106916,
+          "v11": 0.034303,
+          "reductionPercent": 67.9
+        },
+        {
+          "speed": 1.4,
+          "degrees": 90,
+          "v10": 0.264572,
+          "v11": 0.111321,
+          "reductionPercent": 57.9
+        },
+        {
+          "speed": 1.4,
+          "degrees": 180,
+          "v10": 0.446867,
+          "v11": 0.137036,
+          "reductionPercent": 69.3
+        },
+        {
+          "speed": 2.4,
+          "degrees": 45,
+          "v10": 0.056773,
+          "v11": 0.021217,
+          "reductionPercent": 62.6
+        },
+        {
+          "speed": 2.4,
+          "degrees": 90,
+          "v10": 0.236363,
+          "v11": 0.098613,
+          "reductionPercent": 58.3
+        },
+        {
+          "speed": 2.4,
+          "degrees": 180,
+          "v10": 0.430628,
+          "v11": 0.145487,
+          "reductionPercent": 66.2
+        }
+      ],
+      "groups": [
+        {
+          "speed": 0.82,
+          "hz": 30,
+          "degrees": 45,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.063425,
+              "max": 0.179426
+            },
+            "flatDrift": {
+              "mean": 0.006114,
+              "max": 0.028502
+            },
+            "maxFrameDrift": 0.0361,
+            "groundPairs": 407
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.011966,
+              "max": 0.042998
+            },
+            "flatDrift": {
+              "mean": 0.000005,
+              "max": 0.000044
+            },
+            "maxFrameDrift": 0.026823,
+            "groundPairs": 402
+          }
+        },
+        {
+          "speed": 0.82,
+          "hz": 30,
+          "degrees": 45,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.0862,
+              "max": 0.212761
+            },
+            "flatDrift": {
+              "mean": 0.013838,
+              "max": 0.040085
+            },
+            "maxFrameDrift": 0.036443,
+            "groundPairs": 407
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.019969,
+              "max": 0.075159
+            },
+            "flatDrift": {
+              "mean": 0.000001,
+              "max": 0.000009
+            },
+            "maxFrameDrift": 0.04508,
+            "groundPairs": 402
+          }
+        },
+        {
+          "speed": 0.82,
+          "hz": 30,
+          "degrees": 90,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.137884,
+              "max": 0.350485
+            },
+            "flatDrift": {
+              "mean": 0.010584,
+              "max": 0.044298
+            },
+            "maxFrameDrift": 0.044874,
+            "groundPairs": 394
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.042475,
+              "max": 0.176456
+            },
+            "flatDrift": {
+              "mean": 0.000001,
+              "max": 0.000015
+            },
+            "maxFrameDrift": 0.028993,
+            "groundPairs": 389
+          }
+        },
+        {
+          "speed": 0.82,
+          "hz": 30,
+          "degrees": 90,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.183197,
+              "max": 0.394042
+            },
+            "flatDrift": {
+              "mean": 0.019071,
+              "max": 0.05945
+            },
+            "maxFrameDrift": 0.066568,
+            "groundPairs": 394
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.065577,
+              "max": 0.158329
+            },
+            "flatDrift": {
+              "mean": 0.000001,
+              "max": 0.00001
+            },
+            "maxFrameDrift": 0.027495,
+            "groundPairs": 390
+          }
+        },
+        {
+          "speed": 0.82,
+          "hz": 30,
+          "degrees": 180,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.279554,
+              "max": 0.491253
+            },
+            "flatDrift": {
+              "mean": 0.009926,
+              "max": 0.052448
+            },
+            "maxFrameDrift": 0.103803,
+            "groundPairs": 391
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.072552,
+              "max": 0.193203
+            },
+            "flatDrift": {
+              "mean": 0.000008,
+              "max": 0.000089
+            },
+            "maxFrameDrift": 0.042377,
+            "groundPairs": 374
+          }
+        },
+        {
+          "speed": 0.82,
+          "hz": 30,
+          "degrees": 180,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.291822,
+              "max": 0.514723
+            },
+            "flatDrift": {
+              "mean": 0.002002,
+              "max": 0.013252
+            },
+            "maxFrameDrift": 0.097325,
+            "groundPairs": 391
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.06755,
+              "max": 0.160551
+            },
+            "flatDrift": {
+              "mean": 0.000049,
+              "max": 0.000584
+            },
+            "maxFrameDrift": 0.050262,
+            "groundPairs": 368
+          }
+        },
+        {
+          "speed": 1.4,
+          "hz": 30,
+          "degrees": 45,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.09285,
+              "max": 0.167309
+            },
+            "flatDrift": {
+              "mean": 0.004542,
+              "max": 0.027681
+            },
+            "maxFrameDrift": 0.050505,
+            "groundPairs": 378
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.028544,
+              "max": 0.078477
+            },
+            "flatDrift": {
+              "mean": 0.000006,
+              "max": 0.000032
+            },
+            "maxFrameDrift": 0.031433,
+            "groundPairs": 370
+          }
+        },
+        {
+          "speed": 1.4,
+          "hz": 30,
+          "degrees": 45,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.110697,
+              "max": 0.202757
+            },
+            "flatDrift": {
+              "mean": 0.00022,
+              "max": 0.00179
+            },
+            "maxFrameDrift": 0.061977,
+            "groundPairs": 378
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.028999,
+              "max": 0.086447
+            },
+            "flatDrift": {
+              "mean": 0.000006,
+              "max": 0.000031
+            },
+            "maxFrameDrift": 0.024923,
+            "groundPairs": 370
+          }
+        },
+        {
+          "speed": 1.4,
+          "hz": 30,
+          "degrees": 90,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.24016,
+              "max": 0.477873
+            },
+            "flatDrift": {
+              "mean": 0.001356,
+              "max": 0.013717
+            },
+            "maxFrameDrift": 0.069736,
+            "groundPairs": 373
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.107275,
+              "max": 0.268746
+            },
+            "flatDrift": {
+              "mean": 0.000004,
+              "max": 0.000019
+            },
+            "maxFrameDrift": 0.043899,
+            "groundPairs": 368
+          }
+        },
+        {
+          "speed": 1.4,
+          "hz": 30,
+          "degrees": 90,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.267929,
+              "max": 0.472751
+            },
+            "flatDrift": {
+              "mean": 0.006207,
+              "max": 0.03054
+            },
+            "maxFrameDrift": 0.066548,
+            "groundPairs": 373
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.105338,
+              "max": 0.276142
+            },
+            "flatDrift": {
+              "mean": 0.000003,
+              "max": 0.000009
+            },
+            "maxFrameDrift": 0.053853,
+            "groundPairs": 368
+          }
+        },
+        {
+          "speed": 1.4,
+          "hz": 30,
+          "degrees": 180,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.404901,
+              "max": 0.673437
+            },
+            "flatDrift": {
+              "mean": 0.006458,
+              "max": 0.024404
+            },
+            "maxFrameDrift": 0.126329,
+            "groundPairs": 370
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.128663,
+              "max": 0.329745
+            },
+            "flatDrift": {
+              "mean": 0.000005,
+              "max": 0.000026
+            },
+            "maxFrameDrift": 0.084508,
+            "groundPairs": 352
+          }
+        },
+        {
+          "speed": 1.4,
+          "hz": 30,
+          "degrees": 180,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.427656,
+              "max": 0.663991
+            },
+            "flatDrift": {
+              "mean": 0.005292,
+              "max": 0.040117
+            },
+            "maxFrameDrift": 0.136592,
+            "groundPairs": 370
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.138142,
+              "max": 0.298245
+            },
+            "flatDrift": {
+              "mean": 0.000006,
+              "max": 0.000034
+            },
+            "maxFrameDrift": 0.076048,
+            "groundPairs": 356
+          }
+        },
+        {
+          "speed": 2.4,
+          "hz": 30,
+          "degrees": 45,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.065022,
+              "max": 0.180953
+            },
+            "flatDrift": {
+              "mean": 0.000084,
+              "max": 0.000474
+            },
+            "maxFrameDrift": 0.041999,
+            "groundPairs": 294
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.017635,
+              "max": 0.054548
+            },
+            "flatDrift": {
+              "mean": 0.000009,
+              "max": 0.000028
+            },
+            "maxFrameDrift": 0.016129,
+            "groundPairs": 264
+          }
+        },
+        {
+          "speed": 2.4,
+          "hz": 30,
+          "degrees": 45,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.045657,
+              "max": 0.180953
+            },
+            "flatDrift": {
+              "mean": 0.000047,
+              "max": 0.000474
+            },
+            "maxFrameDrift": 0.041998,
+            "groundPairs": 294
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.011837,
+              "max": 0.054548
+            },
+            "flatDrift": {
+              "mean": 0.000009,
+              "max": 0.000028
+            },
+            "maxFrameDrift": 0.016129,
+            "groundPairs": 264
+          }
+        },
+        {
+          "speed": 2.4,
+          "hz": 30,
+          "degrees": 90,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.233618,
+              "max": 0.444696
+            },
+            "flatDrift": {
+              "mean": 0.001636,
+              "max": 0.018286
+            },
+            "maxFrameDrift": 0.066521,
+            "groundPairs": 306
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.100702,
+              "max": 0.185296
+            },
+            "flatDrift": {
+              "mean": 0.000006,
+              "max": 0.000016
+            },
+            "maxFrameDrift": 0.074104,
+            "groundPairs": 299
+          }
+        },
+        {
+          "speed": 2.4,
+          "hz": 30,
+          "degrees": 90,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.217229,
+              "max": 0.444696
+            },
+            "flatDrift": {
+              "mean": 0.003271,
+              "max": 0.018286
+            },
+            "maxFrameDrift": 0.066521,
+            "groundPairs": 306
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.08009,
+              "max": 0.185296
+            },
+            "flatDrift": {
+              "mean": 0.000006,
+              "max": 0.000016
+            },
+            "maxFrameDrift": 0.074104,
+            "groundPairs": 301
+          }
+        },
+        {
+          "speed": 2.4,
+          "hz": 30,
+          "degrees": 180,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.379474,
+              "max": 0.663384
+            },
+            "flatDrift": {
+              "mean": 0.003511,
+              "max": 0.021046
+            },
+            "maxFrameDrift": 0.128334,
+            "groundPairs": 312
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.121311,
+              "max": 0.318604
+            },
+            "flatDrift": {
+              "mean": 0,
+              "max": 0.000002
+            },
+            "maxFrameDrift": 0.069146,
+            "groundPairs": 307
+          }
+        },
+        {
+          "speed": 2.4,
+          "hz": 30,
+          "degrees": 180,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.431257,
+              "max": 0.663384
+            },
+            "flatDrift": {
+              "mean": 0.001759,
+              "max": 0.021046
+            },
+            "maxFrameDrift": 0.128334,
+            "groundPairs": 312
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.14026,
+              "max": 0.318604
+            },
+            "flatDrift": {
+              "mean": 0.000001,
+              "max": 0.000002
+            },
+            "maxFrameDrift": 0.069146,
+            "groundPairs": 308
+          }
+        },
+        {
+          "speed": 0.82,
+          "hz": 60,
+          "degrees": 45,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.068888,
+              "max": 0.216473
+            },
+            "flatDrift": {
+              "mean": 0.007957,
+              "max": 0.039504
+            },
+            "maxFrameDrift": 0.025892,
+            "groundPairs": 826
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.010263,
+              "max": 0.037507
+            },
+            "flatDrift": {
+              "mean": 0.000014,
+              "max": 0.000074
+            },
+            "maxFrameDrift": 0.018431,
+            "groundPairs": 832
+          }
+        },
+        {
+          "speed": 0.82,
+          "hz": 60,
+          "degrees": 45,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.084465,
+              "max": 0.21098
+            },
+            "flatDrift": {
+              "mean": 0.014421,
+              "max": 0.041863
+            },
+            "maxFrameDrift": 0.025917,
+            "groundPairs": 826
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.017753,
+              "max": 0.072553
+            },
+            "flatDrift": {
+              "mean": 0.000012,
+              "max": 0.000068
+            },
+            "maxFrameDrift": 0.022609,
+            "groundPairs": 832
+          }
+        },
+        {
+          "speed": 0.82,
+          "hz": 60,
+          "degrees": 90,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.15076,
+              "max": 0.370749
+            },
+            "flatDrift": {
+              "mean": 0.014959,
+              "max": 0.054743
+            },
+            "maxFrameDrift": 0.03624,
+            "groundPairs": 824
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.04822,
+              "max": 0.169017
+            },
+            "flatDrift": {
+              "mean": 0.000052,
+              "max": 0.000449
+            },
+            "maxFrameDrift": 0.014078,
+            "groundPairs": 804
+          }
+        },
+        {
+          "speed": 0.82,
+          "hz": 60,
+          "degrees": 90,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.18461,
+              "max": 0.368191
+            },
+            "flatDrift": {
+              "mean": 0.019913,
+              "max": 0.059262
+            },
+            "maxFrameDrift": 0.03752,
+            "groundPairs": 824
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.071166,
+              "max": 0.167281
+            },
+            "flatDrift": {
+              "mean": 0.000061,
+              "max": 0.000554
+            },
+            "maxFrameDrift": 0.015107,
+            "groundPairs": 806
+          }
+        },
+        {
+          "speed": 0.82,
+          "hz": 60,
+          "degrees": 180,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.314857,
+              "max": 0.561103
+            },
+            "flatDrift": {
+              "mean": 0.012009,
+              "max": 0.065752
+            },
+            "maxFrameDrift": 0.055878,
+            "groundPairs": 812
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.071356,
+              "max": 0.193756
+            },
+            "flatDrift": {
+              "mean": 0.000471,
+              "max": 0.005564
+            },
+            "maxFrameDrift": 0.058575,
+            "groundPairs": 777
+          }
+        },
+        {
+          "speed": 0.82,
+          "hz": 60,
+          "degrees": 180,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.320135,
+              "max": 0.554547
+            },
+            "flatDrift": {
+              "mean": 0.002407,
+              "max": 0.010534
+            },
+            "maxFrameDrift": 0.055685,
+            "groundPairs": 812
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.085828,
+              "max": 0.180115
+            },
+            "flatDrift": {
+              "mean": 0.000472,
+              "max": 0.005625
+            },
+            "maxFrameDrift": 0.049605,
+            "groundPairs": 774
+          }
+        },
+        {
+          "speed": 1.4,
+          "hz": 60,
+          "degrees": 45,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.097683,
+              "max": 0.216826
+            },
+            "flatDrift": {
+              "mean": 0.006702,
+              "max": 0.03538
+            },
+            "maxFrameDrift": 0.031931,
+            "groundPairs": 779
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.034588,
+              "max": 0.088223
+            },
+            "flatDrift": {
+              "mean": 0.000004,
+              "max": 0.000021
+            },
+            "maxFrameDrift": 0.025585,
+            "groundPairs": 775
+          }
+        },
+        {
+          "speed": 1.4,
+          "hz": 60,
+          "degrees": 45,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.116429,
+              "max": 0.241297
+            },
+            "flatDrift": {
+              "mean": 0.008478,
+              "max": 0.025504
+            },
+            "maxFrameDrift": 0.032509,
+            "groundPairs": 779
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.033524,
+              "max": 0.094004
+            },
+            "flatDrift": {
+              "mean": 0.000003,
+              "max": 0.000016
+            },
+            "maxFrameDrift": 0.019566,
+            "groundPairs": 775
+          }
+        },
+        {
+          "speed": 1.4,
+          "hz": 60,
+          "degrees": 90,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.244093,
+              "max": 0.490822
+            },
+            "flatDrift": {
+              "mean": 0.007767,
+              "max": 0.039248
+            },
+            "maxFrameDrift": 0.052709,
+            "groundPairs": 774
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.100408,
+              "max": 0.261453
+            },
+            "flatDrift": {
+              "mean": 0.000009,
+              "max": 0.000091
+            },
+            "maxFrameDrift": 0.025536,
+            "groundPairs": 766
+          }
+        },
+        {
+          "speed": 1.4,
+          "hz": 60,
+          "degrees": 90,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.281409,
+              "max": 0.504124
+            },
+            "flatDrift": {
+              "mean": 0.009941,
+              "max": 0.03523
+            },
+            "maxFrameDrift": 0.046696,
+            "groundPairs": 774
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.112131,
+              "max": 0.283583
+            },
+            "flatDrift": {
+              "mean": 0.000002,
+              "max": 0.000019
+            },
+            "maxFrameDrift": 0.024936,
+            "groundPairs": 763
+          }
+        },
+        {
+          "speed": 1.4,
+          "hz": 60,
+          "degrees": 180,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.436866,
+              "max": 0.721208
+            },
+            "flatDrift": {
+              "mean": 0.008571,
+              "max": 0.028706
+            },
+            "maxFrameDrift": 0.070721,
+            "groundPairs": 772
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.128157,
+              "max": 0.326398
+            },
+            "flatDrift": {
+              "mean": 0.001357,
+              "max": 0.016258
+            },
+            "maxFrameDrift": 0.054531,
+            "groundPairs": 747
+          }
+        },
+        {
+          "speed": 1.4,
+          "hz": 60,
+          "degrees": 180,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.470034,
+              "max": 0.744131
+            },
+            "flatDrift": {
+              "mean": 0.008097,
+              "max": 0.034627
+            },
+            "maxFrameDrift": 0.07597,
+            "groundPairs": 772
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.139473,
+              "max": 0.338485
+            },
+            "flatDrift": {
+              "mean": 0.000006,
+              "max": 0.000066
+            },
+            "maxFrameDrift": 0.036791,
+            "groundPairs": 742
+          }
+        },
+        {
+          "speed": 2.4,
+          "hz": 60,
+          "degrees": 45,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.067836,
+              "max": 0.169748
+            },
+            "flatDrift": {
+              "mean": 0.000421,
+              "max": 0.002505
+            },
+            "maxFrameDrift": 0.023762,
+            "groundPairs": 606
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.027114,
+              "max": 0.064466
+            },
+            "flatDrift": {
+              "mean": 0.000003,
+              "max": 0.000009
+            },
+            "maxFrameDrift": 0.015932,
+            "groundPairs": 592
+          }
+        },
+        {
+          "speed": 2.4,
+          "hz": 60,
+          "degrees": 45,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.04552,
+              "max": 0.169748
+            },
+            "flatDrift": {
+              "mean": 0.000214,
+              "max": 0.002505
+            },
+            "maxFrameDrift": 0.023762,
+            "groundPairs": 606
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.016676,
+              "max": 0.064466
+            },
+            "flatDrift": {
+              "mean": 0.000003,
+              "max": 0.000009
+            },
+            "maxFrameDrift": 0.015932,
+            "groundPairs": 593
+          }
+        },
+        {
+          "speed": 2.4,
+          "hz": 60,
+          "degrees": 90,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.248129,
+              "max": 0.443092
+            },
+            "flatDrift": {
+              "mean": 0.003213,
+              "max": 0.035715
+            },
+            "maxFrameDrift": 0.035485,
+            "groundPairs": 636
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.112383,
+              "max": 0.210458
+            },
+            "flatDrift": {
+              "mean": 0.000006,
+              "max": 0.000018
+            },
+            "maxFrameDrift": 0.036619,
+            "groundPairs": 628
+          }
+        },
+        {
+          "speed": 2.4,
+          "hz": 60,
+          "degrees": 90,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.230539,
+              "max": 0.443092
+            },
+            "flatDrift": {
+              "mean": 0.006424,
+              "max": 0.035715
+            },
+            "maxFrameDrift": 0.035485,
+            "groundPairs": 636
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.085317,
+              "max": 0.210458
+            },
+            "flatDrift": {
+              "mean": 0.000006,
+              "max": 0.000018
+            },
+            "maxFrameDrift": 0.036619,
+            "groundPairs": 629
+          }
+        },
+        {
+          "speed": 2.4,
+          "hz": 60,
+          "degrees": 180,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.415617,
+              "max": 0.689516
+            },
+            "flatDrift": {
+              "mean": 0.005804,
+              "max": 0.03394
+            },
+            "maxFrameDrift": 0.075362,
+            "groundPairs": 684
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.144339,
+              "max": 0.363967
+            },
+            "flatDrift": {
+              "mean": 0.000006,
+              "max": 0.000021
+            },
+            "maxFrameDrift": 0.039446,
+            "groundPairs": 652
+          }
+        },
+        {
+          "speed": 2.4,
+          "hz": 60,
+          "degrees": 180,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.455996,
+              "max": 0.689516
+            },
+            "flatDrift": {
+              "mean": 0.003118,
+              "max": 0.03394
+            },
+            "maxFrameDrift": 0.075362,
+            "groundPairs": 684
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.151912,
+              "max": 0.363967
+            },
+            "flatDrift": {
+              "mean": 0.000006,
+              "max": 0.000021
+            },
+            "maxFrameDrift": 0.039446,
+            "groundPairs": 647
+          }
+        },
+        {
+          "speed": 0.82,
+          "hz": 144,
+          "degrees": 45,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.07043,
+              "max": 0.223732
+            },
+            "flatDrift": {
+              "mean": 0.008271,
+              "max": 0.041684
+            },
+            "maxFrameDrift": 0.012308,
+            "groundPairs": 2022
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.011052,
+              "max": 0.040755
+            },
+            "flatDrift": {
+              "mean": 0.00001,
+              "max": 0.000058
+            },
+            "maxFrameDrift": 0.008645,
+            "groundPairs": 2010
+          }
+        },
+        {
+          "speed": 0.82,
+          "hz": 144,
+          "degrees": 45,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.087451,
+              "max": 0.222613
+            },
+            "flatDrift": {
+              "mean": 0.014689,
+              "max": 0.042694
+            },
+            "maxFrameDrift": 0.01155,
+            "groundPairs": 2022
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.020317,
+              "max": 0.083464
+            },
+            "flatDrift": {
+              "mean": 0.000009,
+              "max": 0.000046
+            },
+            "maxFrameDrift": 0.009941,
+            "groundPairs": 2013
+          }
+        },
+        {
+          "speed": 0.82,
+          "hz": 144,
+          "degrees": 90,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.15846,
+              "max": 0.388562
+            },
+            "flatDrift": {
+              "mean": 0.016062,
+              "max": 0.056499
+            },
+            "maxFrameDrift": 0.022185,
+            "groundPairs": 2000
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.05388,
+              "max": 0.160131
+            },
+            "flatDrift": {
+              "mean": 0.000025,
+              "max": 0.000141
+            },
+            "maxFrameDrift": 0.008206,
+            "groundPairs": 1971
+          }
+        },
+        {
+          "speed": 0.82,
+          "hz": 144,
+          "degrees": 90,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.193076,
+              "max": 0.386424
+            },
+            "flatDrift": {
+              "mean": 0.021139,
+              "max": 0.062348
+            },
+            "maxFrameDrift": 0.020997,
+            "groundPairs": 2000
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.085598,
+              "max": 0.218366
+            },
+            "flatDrift": {
+              "mean": 0.00002,
+              "max": 0.000195
+            },
+            "maxFrameDrift": 0.009737,
+            "groundPairs": 1972
+          }
+        },
+        {
+          "speed": 0.82,
+          "hz": 144,
+          "degrees": 180,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.334193,
+              "max": 0.593705
+            },
+            "flatDrift": {
+              "mean": 0.012222,
+              "max": 0.068668
+            },
+            "maxFrameDrift": 0.031064,
+            "groundPairs": 2004
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.075821,
+              "max": 0.201225
+            },
+            "flatDrift": {
+              "mean": 0.000336,
+              "max": 0.004005
+            },
+            "maxFrameDrift": 0.022296,
+            "groundPairs": 1903
+          }
+        },
+        {
+          "speed": 0.82,
+          "hz": 144,
+          "degrees": 180,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.345186,
+              "max": 0.594956
+            },
+            "flatDrift": {
+              "mean": 0.002345,
+              "max": 0.010061
+            },
+            "maxFrameDrift": 0.030001,
+            "groundPairs": 2004
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.093552,
+              "max": 0.205749
+            },
+            "flatDrift": {
+              "mean": 0.000331,
+              "max": 0.003931
+            },
+            "maxFrameDrift": 0.020837,
+            "groundPairs": 1899
+          }
+        },
+        {
+          "speed": 1.4,
+          "hz": 144,
+          "degrees": 45,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.10104,
+              "max": 0.218062
+            },
+            "flatDrift": {
+              "mean": 0.009672,
+              "max": 0.046646
+            },
+            "maxFrameDrift": 0.016512,
+            "groundPairs": 1913
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.039924,
+              "max": 0.098304
+            },
+            "flatDrift": {
+              "mean": 0.000008,
+              "max": 0.000078
+            },
+            "maxFrameDrift": 0.012318,
+            "groundPairs": 1896
+          }
+        },
+        {
+          "speed": 1.4,
+          "hz": 144,
+          "degrees": 45,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.122795,
+              "max": 0.242738
+            },
+            "flatDrift": {
+              "mean": 0.011448,
+              "max": 0.037299
+            },
+            "maxFrameDrift": 0.015754,
+            "groundPairs": 1913
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.040242,
+              "max": 0.104532
+            },
+            "flatDrift": {
+              "mean": 0.000005,
+              "max": 0.000023
+            },
+            "maxFrameDrift": 0.009609,
+            "groundPairs": 1897
+          }
+        },
+        {
+          "speed": 1.4,
+          "hz": 144,
+          "degrees": 90,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.256309,
+              "max": 0.502864
+            },
+            "flatDrift": {
+              "mean": 0.010376,
+              "max": 0.043318
+            },
+            "maxFrameDrift": 0.028309,
+            "groundPairs": 1914
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.116192,
+              "max": 0.311605
+            },
+            "flatDrift": {
+              "mean": 0.000006,
+              "max": 0.000035
+            },
+            "maxFrameDrift": 0.013233,
+            "groundPairs": 1881
+          }
+        },
+        {
+          "speed": 1.4,
+          "hz": 144,
+          "degrees": 90,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.297533,
+              "max": 0.513935
+            },
+            "flatDrift": {
+              "mean": 0.014219,
+              "max": 0.042081
+            },
+            "maxFrameDrift": 0.024608,
+            "groundPairs": 1914
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.126583,
+              "max": 0.304967
+            },
+            "flatDrift": {
+              "mean": 0.000098,
+              "max": 0.001153
+            },
+            "maxFrameDrift": 0.012927,
+            "groundPairs": 1883
+          }
+        },
+        {
+          "speed": 1.4,
+          "hz": 144,
+          "degrees": 180,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.452132,
+              "max": 0.754151
+            },
+            "flatDrift": {
+              "mean": 0.013902,
+              "max": 0.037875
+            },
+            "maxFrameDrift": 0.030741,
+            "groundPairs": 1904
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.136023,
+              "max": 0.341622
+            },
+            "flatDrift": {
+              "mean": 0.001111,
+              "max": 0.01332
+            },
+            "maxFrameDrift": 0.02711,
+            "groundPairs": 1824
+          }
+        },
+        {
+          "speed": 1.4,
+          "hz": 144,
+          "degrees": 180,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.489613,
+              "max": 0.752078
+            },
+            "flatDrift": {
+              "mean": 0.010765,
+              "max": 0.045465
+            },
+            "maxFrameDrift": 0.035089,
+            "groundPairs": 1904
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.151756,
+              "max": 0.333419
+            },
+            "flatDrift": {
+              "mean": 0.00071,
+              "max": 0.008498
+            },
+            "maxFrameDrift": 0.02514,
+            "groundPairs": 1819
+          }
+        },
+        {
+          "speed": 2.4,
+          "hz": 144,
+          "degrees": 45,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.069784,
+              "max": 0.173532
+            },
+            "flatDrift": {
+              "mean": 0.000886,
+              "max": 0.004791
+            },
+            "maxFrameDrift": 0.010868,
+            "groundPairs": 1482
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.03442,
+              "max": 0.088811
+            },
+            "flatDrift": {
+              "mean": 0.000007,
+              "max": 0.000031
+            },
+            "maxFrameDrift": 0.009302,
+            "groundPairs": 1479
+          }
+        },
+        {
+          "speed": 2.4,
+          "hz": 144,
+          "degrees": 45,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.046822,
+              "max": 0.173532
+            },
+            "flatDrift": {
+              "mean": 0.00057,
+              "max": 0.004791
+            },
+            "maxFrameDrift": 0.010868,
+            "groundPairs": 1482
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.019618,
+              "max": 0.088811
+            },
+            "flatDrift": {
+              "mean": 0.000008,
+              "max": 0.000031
+            },
+            "maxFrameDrift": 0.009302,
+            "groundPairs": 1479
+          }
+        },
+        {
+          "speed": 2.4,
+          "hz": 144,
+          "degrees": 90,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.25323,
+              "max": 0.452319
+            },
+            "flatDrift": {
+              "mean": 0.003311,
+              "max": 0.035685
+            },
+            "maxFrameDrift": 0.018834,
+            "groundPairs": 1587
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.122171,
+              "max": 0.232704
+            },
+            "flatDrift": {
+              "mean": 0.000005,
+              "max": 0.000029
+            },
+            "maxFrameDrift": 0.01548,
+            "groundPairs": 1542
+          }
+        },
+        {
+          "speed": 2.4,
+          "hz": 144,
+          "degrees": 90,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.235435,
+              "max": 0.452318
+            },
+            "flatDrift": {
+              "mean": 0.006501,
+              "max": 0.035685
+            },
+            "maxFrameDrift": 0.018834,
+            "groundPairs": 1587
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.091013,
+              "max": 0.232704
+            },
+            "flatDrift": {
+              "mean": 0.000006,
+              "max": 0.000029
+            },
+            "maxFrameDrift": 0.01548,
+            "groundPairs": 1539
+          }
+        },
+        {
+          "speed": 2.4,
+          "hz": 144,
+          "degrees": 180,
+          "sign": -1,
+          "v10": {
+            "drift": {
+              "mean": 0.430606,
+              "max": 0.698965
+            },
+            "flatDrift": {
+              "mean": 0.008277,
+              "max": 0.04754
+            },
+            "maxFrameDrift": 0.03193,
+            "groundPairs": 1683
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.151408,
+              "max": 0.386996
+            },
+            "flatDrift": {
+              "mean": 0.000009,
+              "max": 0.000038
+            },
+            "maxFrameDrift": 0.016987,
+            "groundPairs": 1621
+          }
+        },
+        {
+          "speed": 2.4,
+          "hz": 144,
+          "degrees": 180,
+          "sign": 1,
+          "v10": {
+            "drift": {
+              "mean": 0.470819,
+              "max": 0.698965
+            },
+            "flatDrift": {
+              "mean": 0.004664,
+              "max": 0.04754
+            },
+            "maxFrameDrift": 0.03193,
+            "groundPairs": 1683
+          },
+          "v11": {
+            "drift": {
+              "mean": 0.163693,
+              "max": 0.386996
+            },
+            "flatDrift": {
+              "mean": 0.000006,
+              "max": 0.000038
+            },
+            "maxFrameDrift": 0.016987,
+            "groundPairs": 1619
+          }
+        }
+      ]
+    },
+    "releases": {
+      "method": "At 120 Hz, take 24 forward lead-ins per speed and command, round((1.45 + trial * 0.041) * 120) samples. Track positions in actor space. Report the magnitude in m/s of the difference between the first post-command and last pre-command velocity vectors. Hands and feet aggregate both sides. Navigation drift is measured in metres during the following 0.7 seconds.",
+      "sprintStopMeanWristVelocityChangeReductionPercent": 77.6,
+      "groups": [
+        {
+          "speed": 0.82,
+          "mode": "stop",
+          "hz": 120,
+          "maxNavigationDrift": 0,
+          "maxSamplesInAir": 0,
+          "v10": {
+            "HandL": {
+              "mean": 0.594413,
+              "max": 0.982014
+            },
+            "HandR": {
+              "mean": 0.605583,
+              "max": 0.983101
+            },
+            "FootL": {
+              "mean": 0.923505,
+              "max": 1.889619
+            },
+            "FootR": {
+              "mean": 0.765185,
+              "max": 1.43673
+            },
+            "Head": {
+              "mean": 0.316524,
+              "max": 0.391604
+            }
+          },
+          "v11": {
+            "HandL": {
+              "mean": 0.281887,
+              "max": 0.370532
+            },
+            "HandR": {
+              "mean": 0.269478,
+              "max": 0.371011
+            },
+            "FootL": {
+              "mean": 0.639463,
+              "max": 1.540944
+            },
+            "FootR": {
+              "mean": 0.678755,
+              "max": 1.08625
+            },
+            "Head": {
+              "mean": 0.235103,
+              "max": 0.239232
+            }
+          },
+          "hands": {
+            "v10": {
+              "mean": 0.599998,
+              "max": 0.983101
+            },
+            "v11": {
+              "mean": 0.275683,
+              "max": 0.371011
+            }
+          },
+          "feet": {
+            "v10": {
+              "mean": 0.844345,
+              "max": 1.889619
+            },
+            "v11": {
+              "mean": 0.659109,
+              "max": 1.540944
+            }
+          }
+        },
+        {
+          "speed": 0.82,
+          "mode": "walk",
+          "hz": 120,
+          "v10": {
+            "HandL": {
+              "mean": 0.978755,
+              "max": 1.477094
+            },
+            "HandR": {
+              "mean": 0.997774,
+              "max": 1.549257
+            },
+            "FootL": {
+              "mean": 0.153998,
+              "max": 0.314472
+            },
+            "FootR": {
+              "mean": 0.117189,
+              "max": 0.295507
+            },
+            "Head": {
+              "mean": 0.274602,
+              "max": 0.381764
+            }
+          },
+          "v11": {
+            "HandL": {
+              "mean": 0.630679,
+              "max": 0.929526
+            },
+            "HandR": {
+              "mean": 0.642903,
+              "max": 0.995787
+            },
+            "FootL": {
+              "mean": 0.070793,
+              "max": 0.206292
+            },
+            "FootR": {
+              "mean": 0.066066,
+              "max": 0.221461
+            },
+            "Head": {
+              "mean": 0.147207,
+              "max": 0.178702
+            }
+          },
+          "hands": {
+            "v10": {
+              "mean": 0.988265,
+              "max": 1.549257
+            },
+            "v11": {
+              "mean": 0.636791,
+              "max": 0.995787
+            }
+          },
+          "feet": {
+            "v10": {
+              "mean": 0.135593,
+              "max": 0.314472
+            },
+            "v11": {
+              "mean": 0.06843,
+              "max": 0.221461
+            }
+          }
+        },
+        {
+          "speed": 1.4,
+          "mode": "stop",
+          "hz": 120,
+          "maxNavigationDrift": 0,
+          "maxSamplesInAir": 0,
+          "v10": {
+            "HandL": {
+              "mean": 0.913859,
+              "max": 1.672546
+            },
+            "HandR": {
+              "mean": 0.982179,
+              "max": 1.67586
+            },
+            "FootL": {
+              "mean": 1.568907,
+              "max": 2.969425
+            },
+            "FootR": {
+              "mean": 1.47043,
+              "max": 2.983937
+            },
+            "Head": {
+              "mean": 0.499075,
+              "max": 0.636106
+            }
+          },
+          "v11": {
+            "HandL": {
+              "mean": 0.497243,
+              "max": 0.671665
+            },
+            "HandR": {
+              "mean": 0.492561,
+              "max": 0.671296
+            },
+            "FootL": {
+              "mean": 0.96454,
+              "max": 1.996434
+            },
+            "FootR": {
+              "mean": 1.072595,
+              "max": 2.059945
+            },
+            "Head": {
+              "mean": 0.402235,
+              "max": 0.412212
+            }
+          },
+          "hands": {
+            "v10": {
+              "mean": 0.948019,
+              "max": 1.67586
+            },
+            "v11": {
+              "mean": 0.494902,
+              "max": 0.671665
+            }
+          },
+          "feet": {
+            "v10": {
+              "mean": 1.519669,
+              "max": 2.983937
+            },
+            "v11": {
+              "mean": 1.018567,
+              "max": 2.059945
+            }
+          }
+        },
+        {
+          "speed": 2.4,
+          "mode": "stop",
+          "hz": 120,
+          "maxNavigationDrift": 0,
+          "maxSamplesInAir": 1,
+          "v10": {
+            "HandL": {
+              "mean": 2.50583,
+              "max": 4.560438
+            },
+            "HandR": {
+              "mean": 2.318488,
+              "max": 4.557433
+            },
+            "FootL": {
+              "mean": 2.311851,
+              "max": 3.935152
+            },
+            "FootR": {
+              "mean": 2.302343,
+              "max": 3.935148
+            },
+            "Head": {
+              "mean": 0.602099,
+              "max": 0.797741
+            }
+          },
+          "v11": {
+            "HandL": {
+              "mean": 0.64944,
+              "max": 1.006509
+            },
+            "HandR": {
+              "mean": 0.433596,
+              "max": 1.005326
+            },
+            "FootL": {
+              "mean": 1.588524,
+              "max": 2.649212
+            },
+            "FootR": {
+              "mean": 1.750985,
+              "max": 2.649212
+            },
+            "Head": {
+              "mean": 0.413772,
+              "max": 0.457297
+            }
+          },
+          "hands": {
+            "v10": {
+              "mean": 2.412159,
+              "max": 4.560438
+            },
+            "v11": {
+              "mean": 0.541518,
+              "max": 1.006509
+            }
+          },
+          "feet": {
+            "v10": {
+              "mean": 2.307097,
+              "max": 3.935152
+            },
+            "v11": {
+              "mean": 1.669755,
+              "max": 2.649212
+            }
+          }
+        },
+        {
+          "speed": 2.4,
+          "mode": "walk",
+          "hz": 120,
+          "v10": {
+            "HandL": {
+              "mean": 2.172742,
+              "max": 3.759946
+            },
+            "HandR": {
+              "mean": 1.898044,
+              "max": 3.715129
+            },
+            "FootL": {
+              "mean": 1.115947,
+              "max": 2.298151
+            },
+            "FootR": {
+              "mean": 0.955144,
+              "max": 2.253997
+            },
+            "Head": {
+              "mean": 0.925183,
+              "max": 1.30707
+            }
+          },
+          "v11": {
+            "HandL": {
+              "mean": 0.815008,
+              "max": 1.537106
+            },
+            "HandR": {
+              "mean": 0.819917,
+              "max": 1.529935
+            },
+            "FootL": {
+              "mean": 0.891238,
+              "max": 1.413866
+            },
+            "FootR": {
+              "mean": 0.9238,
+              "max": 1.413866
+            },
+            "Head": {
+              "mean": 0.238139,
+              "max": 0.388066
+            }
+          },
+          "hands": {
+            "v10": {
+              "mean": 2.035393,
+              "max": 3.759946
+            },
+            "v11": {
+              "mean": 0.817462,
+              "max": 1.537106
+            }
+          },
+          "feet": {
+            "v10": {
+              "mean": 1.035545,
+              "max": 2.298151
+            },
+            "v11": {
+              "mean": 0.907519,
+              "max": 1.413866
+            }
+          }
+        }
+      ]
+    },
+    "stress": {
+      "setup": "115 deterministic mixed direction, speed, stop and restart blocks per rate in a four-metre square. Displayed joints after grounding.",
+      "samples": [
+        {
+          "hz": 30,
+          "samples": 1304,
+          "maxVerticalPelvisSpeedMps": 0.95,
+          "maxLegAngularSpeedRadPerSec": 14.3738
+        },
+        {
+          "hz": 60,
+          "samples": 2597,
+          "maxVerticalPelvisSpeedMps": 1.1116,
+          "maxLegAngularSpeedRadPerSec": 19.2378
+        },
+        {
+          "hz": 144,
+          "samples": 6239,
+          "maxVerticalPelvisSpeedMps": 1.1995,
+          "maxLegAngularSpeedRadPerSec": 21.4548
+        }
+      ]
+    }
+  },
+  "preview": {
+    "clock": "Controlled simulation. Encoded frame rates do not measure live performance. The comparison uses 120 Hz physics and 60 fps output with labelled half-speed sections. Both videos are silent.",
+    "matchedOutputFrames": 1057,
+    "chaptersZeroBased": [
+      [
+        0,
+        "起步"
+      ],
+      [
+        76,
+        "直角转向"
+      ],
+      [
+        183,
+        "反向折返"
+      ],
+      [
+        303,
+        "连续变向"
+      ],
+      [
+        422,
+        "疾跑折返"
+      ],
+      [
+        544,
+        "疾跑急停"
+      ],
+      [
+        646,
+        "勘查慢走"
+      ],
+      [
+        774,
+        "跑步转行走"
+      ],
+      [
+        897,
+        "短停再起步"
+      ]
+    ],
+    "comparison": {
+      "width": 1280,
+      "height": 720,
+      "duration": 17.616667,
+      "fps": 60,
+      "frames": 1057,
+      "sampledSeconds": [
+        0.61,
+        1.76,
+        3.6,
+        4.37,
+        5.84,
+        7.41,
+        9.53,
+        10.61,
+        11.74,
+        13.97,
+        15.13,
+        17.41
+      ],
+      "ended": true
+    },
+    "field": {
+      "width": 1280,
+      "height": 720,
+      "duration": 8.066667,
+      "fps": 30,
+      "frames": 242,
+      "sampledSeconds": [
+        0.1,
+        1.4,
+        2.6,
+        3.8,
+        5.4,
+        6.7,
+        7.95
+      ],
+      "ended": true
+    },
+    "fieldChecks": {
+      "case": "First case in the local data centre fixture",
+      "movementDidNotChangeAP": "AP 20",
+      "stopsWithFixedPosition": 3,
+      "lastDistance": "1.1 m",
+      "lastPrompt": "E端子下的折叠收据"
+    },
+    "review": "Local file, chapter seek and repeat, speed adjustment, frame stepping, video switch and horizontal layout checks for 320–1440 CSS px.",
+    "files": {
+      "comparison.mp4": {
+        "bytes": 5045173,
+        "sha256": "121128771078db5eab3dbc193ea1917d1535826b7298fc1aeed1ea519802ddb6"
+      },
+      "field.mp4": {
+        "bytes": 4327679,
+        "sha256": "0aff88addd18474d7ee23c9a90981d459c39558e4baaf774d4e4b04aa083c1df"
+      },
+      "review.html": {
+        "bytes": 7207,
+        "sha256": "f98627aa472b5103fb1ec16634b805544dcbc88c90da131efd937b4f304cae28"
+      }
+    }
+  },
+  "verification": {
+    "testsPassed": 1409,
+    "testsFailed": 0,
+    "lint": "passed",
+    "typecheck": "passed",
+    "productionBuild": "passed",
+    "buildWarning": "Existing theaterWorld chunk exceeds the 500 kB Vite threshold.",
+    "browser": "Local headless Chrome with SwiftShader for the 3D views. Investigation and inspection at 390x844 and 1280x720, office talk, walk, sprint, stop.",
+    "meshChecks": "Additional edge and triangle checks on sleeves and hands, alternating frames from mixed turns and dialogue at three paces. 1239 samples, zero detected intersections."
+  }
+}

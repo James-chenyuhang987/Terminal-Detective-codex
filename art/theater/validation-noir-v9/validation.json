@@ -1,0 +1,241 @@
+{
+  "version": 9,
+  "date": "2026-12-14",
+  "blender": "5.2.2 LTS",
+  "source": {
+    "art/theater/terminal-detective-noir-v9.blend": {
+      "bytes": 3571042,
+      "sha256": "1519a072bdb86db7eb73f65c72660376360597fec4e0146eab4fda154df3a402"
+    }
+  },
+  "reopenedScenes": {
+    "Character_detective": {
+      "joints": 29,
+      "mesh": "detective_skinned_mesh",
+      "tracks": [
+        "Idle",
+        "Walk",
+        "Talk"
+      ],
+      "colors": [
+        "Patina"
+      ]
+    },
+    "Character_scientist": {
+      "joints": 26,
+      "mesh": "scientist_skinned_mesh",
+      "tracks": [
+        "Idle",
+        "Walk",
+        "Talk"
+      ],
+      "colors": [
+        "Patina"
+      ]
+    },
+    "Character_security": {
+      "joints": 24,
+      "mesh": "security_skinned_mesh",
+      "tracks": [
+        "Idle",
+        "Walk",
+        "Talk"
+      ],
+      "colors": [
+        "Patina"
+      ]
+    },
+    "Character_witness": {
+      "joints": 24,
+      "mesh": "witness_skinned_mesh",
+      "tracks": [
+        "Idle",
+        "Walk",
+        "Talk"
+      ],
+      "colors": [
+        "Patina"
+      ]
+    }
+  },
+  "libraryBytes": 8943344,
+  "budgetBytes": 9000000,
+  "buildAssetsMatchSource": true,
+  "preservedOriginals": [
+    "art/theater/terminal-detective-detail-v5.blend",
+    "art/theater/terminal-detective-library.blend",
+    "art/theater/terminal-detective-library.blend1",
+    "art/theater/terminal-detective-model-v4.blend",
+    "art/theater/terminal-detective-motion-v2.blend",
+    "art/theater/terminal-detective-natural-v7.blend",
+    "art/theater/terminal-detective-noir-v8.blend",
+    "art/theater/terminal-detective-polish-v3.blend",
+    "art/theater/terminal-detective-polish-v6.blend",
+    "public/assets/theater/balcony.glb",
+    "public/assets/theater/datacenter.glb",
+    "public/assets/theater/investigation-props.glb",
+    "public/assets/theater/investigation-props.json",
+    "public/assets/theater/laboratory.glb",
+    "public/assets/theater/lobby.glb",
+    "public/assets/theater/office.glb"
+  ],
+  "assets": {
+    "balcony.glb": {
+      "bytes": 733484,
+      "sha256": "d56d55ac32cc021480076d832e5c53cac78209160cbb46d963b596a00eecfe51"
+    },
+    "datacenter.glb": {
+      "bytes": 1555424,
+      "sha256": "97e553f6284e524e18aea5fec2a0b29f79a0c5f2af2d4138a194d05e5b144fb1"
+    },
+    "detective.glb": {
+      "bytes": 1156756,
+      "sha256": "e27ac62a9bf2ab71b3dca3f9e55d19725f345832c3114cdd687694415f66f06e"
+    },
+    "investigation-props.glb": {
+      "bytes": 158576,
+      "sha256": "a7b29136a56c569433bbaad18ab9d59e4a1a76ad9e03f90b2d8c4dbb71f97cb1"
+    },
+    "laboratory.glb": {
+      "bytes": 855988,
+      "sha256": "80fdfedb03dcecfe4a7080b3175e2419a394d861358beedf4ac184a022d12238"
+    },
+    "lobby.glb": {
+      "bytes": 780012,
+      "sha256": "ceb48673015b58bb9d7564492cdc0fa7cdacd7abe19c056f65741776dd3e5389"
+    },
+    "office.glb": {
+      "bytes": 980604,
+      "sha256": "5843bea5b5a377a62d9f5599e96c6c0c4d0b18a51d234cecac2ba5ffaeb879dc"
+    },
+    "scientist.glb": {
+      "bytes": 945740,
+      "sha256": "a4e24278d1fb57eb38d7f0d187a74ed8a8d6509502acbe3674a2ac4d564d772c"
+    },
+    "security.glb": {
+      "bytes": 884984,
+      "sha256": "d0dd11fbcef9f248cffd8f6546759fcc0b1e9487e616a2eef841dc59ce93dcaf"
+    },
+    "witness.glb": {
+      "bytes": 891776,
+      "sha256": "be2c37155d1fe8e579fda4ae2569c518bc94f2887b8808c1f6af50f1245c2241"
+    },
+    "manifest.json": {
+      "bytes": 30550,
+      "sha256": "46522d3ff661dc35e3975c4b93dd0a817b4960bba3c242dd3935b7a55787ef82"
+    }
+  },
+  "tests": {
+    "tests": 1398,
+    "pass": 1398,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0
+  },
+  "checks": {
+    "npm run lint": "pass",
+    "npm run typecheck": "pass",
+    "npm run build": "pass",
+    "git diff --check": "pass",
+    "python3 scripts/blender/validate_assets.py": "pass"
+  },
+  "buildWarning": "The on-demand shared 3D chunk is 891.87 kB minified, 239.81 kB gzipped. It is outside the initial static import graph.",
+  "browser": {
+    "runtime": "Local headless Chrome, SwiftShader, offline public first-case fixture",
+    "viewports": {
+      "desktop": "1440x900",
+      "laptop": "1280x720",
+      "english": "1024x700",
+      "phone": "390x844",
+      "alert": "390x844",
+      "narrow": "320x640",
+      "landscape": "844x390"
+    },
+    "flows": [
+      "briefing",
+      "exploration",
+      "survey walk",
+      "object selection",
+      "rotation",
+      "text view",
+      "verification quotes",
+      "keyboard close and focus",
+      "status",
+      "office conversation and movement"
+    ],
+    "liveServerActions": false
+  },
+  "preview": {
+    "name": "field.mp4",
+    "width": 1280,
+    "height": 720,
+    "playbackFps": 30,
+    "frames": 366,
+    "durationSeconds": 12.2,
+    "verifiedSeeks": 7,
+    "reachedEnd": true,
+    "format": "H.264, silent",
+    "initialAP": 20,
+    "finalAP": 20,
+    "capture": "Fixed-step browser capture, including two seconds held on the opening briefing. Playback rate is independent of device frame rate."
+  },
+  "media": {
+    "back.png": {
+      "bytes": 1940729,
+      "sha256": "1dec988c966e6433129e9070d9ed40b447979366228bb9e7f8fbd1420401675b"
+    },
+    "briefing.png": {
+      "bytes": 888540,
+      "sha256": "50e261de216aa90ef408cd25e0b5f4772b715a6f896e0005b3473ad52330a98d"
+    },
+    "cast.png": {
+      "bytes": 1989055,
+      "sha256": "9fd854dd041a128c943064cfbcf90ec6eb52aef76a067871ce6ee6a6ce35f7a8"
+    },
+    "faces.png": {
+      "bytes": 1188023,
+      "sha256": "f51171268a567ce6a15df99485ee7c0ad5df8fa2f4ad9b7fbb0f33d08cce7d87"
+    },
+    "field.mp4": {
+      "bytes": 5070167,
+      "sha256": "8a7293e0e1e3457846342808c9aff65fd9769fabb40b78808652f04ef33d0e2e"
+    },
+    "inspect.png": {
+      "bytes": 714181,
+      "sha256": "4604b4e64f6b2d9197926c5e99f8d968cc20b85133c4a41ef318e2ce17b11fbb"
+    },
+    "near.png": {
+      "bytes": 769406,
+      "sha256": "8b7c92f5d0a531c40bc1a534a0175a37dda70fc62f8b243504df4b40f795328b"
+    },
+    "phone-briefing.png": {
+      "bytes": 320271,
+      "sha256": "44ffea1a7b5aa4a3bc5bc795701560499c97909a751ec3d77d2400dfb07c228b"
+    },
+    "phone.png": {
+      "bytes": 264539,
+      "sha256": "94258b64bbd4043f7c947ee06ed3a8c96583985f39418aa7cdc9c40416ce9b60"
+    },
+    "portrait.png": {
+      "bytes": 1334758,
+      "sha256": "8f8c4590d197b92a976b37ff960f9e8ec9e001122f1499be8153ac0b98a196e7"
+    },
+    "scene.png": {
+      "bytes": 786994,
+      "sha256": "0cce3c7524a9a107e9ad1dd4190bdb9e470b882f017125e64e64141ee0f53956"
+    },
+    "talk.png": {
+      "bytes": 937898,
+      "sha256": "13ffd3b4eda95b0c091aa73d82ae0a127f4550d1e997ce5298f530b2d284666e"
+    },
+    "verify.png": {
+      "bytes": 709304,
+      "sha256": "f77b31f468e65a3b318ddfa766ac38263f7173269ef187d70a3b41b96f0755f8"
+    },
+    "walk.png": {
+      "bytes": 914082,
+      "sha256": "93dd803e9fde2ae74dc9326691bea08c9ff5f7d8f305237294c81762a2389647"
+    }
+  }
+}

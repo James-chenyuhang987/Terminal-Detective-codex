@@ -1362,7 +1362,7 @@
         "Walk",
         "Talk"
       ],
-      "animationNotes": "240fps exact loops: planted straight-leg Idle 2s, analytic two-bone IK Walk 1s at 1.4m/s, role-specific standing Talk 2s. Continuous face, sleeve and trouser surfaces with blended jaw/shoulder/elbow/knee/ankle weights, vented cloth, 21 joints. Left stance [0,.56], right phase +.5. Heel-to-toe roll, continuous bend/stride/recovery with shared tangents, 8.8cm peak clearance, broad 4cm support-phase pelvis rise, lateral weight transfer, pelvis/chest counterrotation, opposite delayed arms and coat. Visible 15-degree forward torso lean shared by pelvis/chest, stabilized head, world-space planted-foot IK. Arms lengthened 12% below the shoulder with 12% fuller sleeves and a 0.38-radian delayed walking swing; steady 8-degree downward gaze. Outward arm clearance, rear-mounted notebook and inset field lens preserve the full swing. Talk holds a right-hand-under-chin thinking pose with head-following arm IK and room for the sleeve and scarf; runtime eases the arm in and out over 0.5s.",
+      "animationNotes": "240fps exact loops: planted straight-leg Idle 2s, analytic two-bone IK Walk 1s at 1.4m/s, role-specific standing Talk 2s. Continuous face, sleeve and trouser surfaces with blended jaw/shoulder/elbow/knee/ankle weights, vented cloth, 38 joints. Left stance [0,.56], right phase +.5. Heel-to-toe roll, continuous bend/stride/recovery with shared tangents, 8.8cm peak clearance, broad 4cm support-phase pelvis rise, lateral weight transfer, pelvis/chest counterrotation, opposite delayed arms and coat. Visible 15-degree forward torso lean shared by pelvis/chest, stabilized head, world-space planted-foot IK. Arms lengthened 12% below the shoulder with 12% fuller sleeves and a 0.38-radian delayed walking swing; steady 8-degree downward gaze. Fitted crossbody strap and rear leather satchel preserve the arm swing. Talk holds a right-hand-under-chin thinking pose with head-following arm IK and room for the sleeve and scarf; runtime eases the arm in and out over 0.5s. Refined facial curves, layered hair, articulated fingers, shaped soles and a weighted eyelid blink in Idle and Talk. Weighted Chest, Neck and paired Clavicle joints share breathing and delayed walking counterrotation with stabilized gaze and wrist follow-through. Paired weighted CoatTip joints add delayed hem flex. A separately weighted Scarf joint adds soft fabric follow-through. A separate upper lid rim and paired iris, brow, lip corner and finger controls support field gaze, expression and relaxed hand motion independently of the exported gait cycle.",
       "locomotion": {
         "speed": 1.4,
         "duration": 1.0
@@ -1376,23 +1376,23 @@
       },
       "forward": "+Z",
       "feetY": 0,
-      "bytes": 848676,
-      "triangles": 12196,
+      "bytes": 1196044,
+      "triangles": 19794,
       "bounds": {
         "min": [
-          -0.37922,
+          -0.35268,
           0.0,
-          -0.21519
+          -0.29178
         ],
         "max": [
-          0.37922,
-          1.80872,
-          0.1935
+          0.35268,
+          1.73368,
+          0.18628
         ]
       },
       "meshes": 1,
-      "materials": 14,
-      "height": 1.8087
+      "materials": 12,
+      "height": 1.7337
     },
     "witness": {
       "file": "witness.glb",
@@ -1401,7 +1401,7 @@
         "Walk",
         "Talk"
       ],
-      "animationNotes": "240fps exact loops: planted straight-leg Idle 2s, analytic two-bone IK Walk 1s at 1.4m/s, role-specific standing Talk 2s. Continuous face, sleeve and trouser surfaces with blended jaw/shoulder/elbow/knee/ankle weights, vented cloth, 19 joints. Left stance [0,.56], right phase +.5. Heel-to-toe roll, continuous bend/stride/recovery with shared tangents, 8.8cm peak clearance, broad 4cm support-phase pelvis rise, lateral weight transfer, pelvis/chest counterrotation, opposite delayed arms and coat. Visible 9-degree forward torso lean shared by pelvis/chest, stabilized head, world-space planted-foot IK.",
+      "animationNotes": "240fps exact loops: planted straight-leg Idle 2s, analytic two-bone IK Walk 1s at 1.4m/s, role-specific standing Talk 2s. Continuous face, sleeve and trouser surfaces with blended jaw/shoulder/elbow/knee/ankle weights, vented cloth, 24 joints. Left stance [0,.56], right phase +.5. Heel-to-toe roll, continuous bend/stride/recovery with shared tangents, 8.8cm peak clearance, broad 4cm support-phase pelvis rise, lateral weight transfer, pelvis/chest counterrotation, opposite delayed arms and coat. Visible 9-degree forward torso lean shared by pelvis/chest, stabilized head, world-space planted-foot IK. Refined facial curves, layered hair, articulated fingers, shaped soles and a weighted eyelid blink in Idle and Talk. Weighted Chest, Neck and paired Clavicle joints share breathing and delayed walking counterrotation with stabilized gaze and wrist follow-through.",
       "locomotion": {
         "speed": 1.4,
         "duration": 1.0
@@ -1415,23 +1415,23 @@
       },
       "forward": "+Z",
       "feetY": 0,
-      "bytes": 651704,
-      "triangles": 9292,
+      "bytes": 891776,
+      "triangles": 15852,
       "bounds": {
         "min": [
-          -0.37352,
+          -0.32368,
           0.0,
-          -0.1804
+          -0.184
         ],
         "max": [
-          0.37352,
-          1.79612,
-          0.1935
+          0.32368,
+          1.7275,
+          0.18628
         ]
       },
       "meshes": 1,
-      "materials": 14,
-      "height": 1.7961
+      "materials": 11,
+      "height": 1.7275
     },
     "security": {
       "file": "security.glb",
@@ -1440,7 +1440,7 @@
         "Walk",
         "Talk"
       ],
-      "animationNotes": "240fps exact loops: planted straight-leg Idle 2s, analytic two-bone IK Walk 1s at 1.4m/s, role-specific standing Talk 2s. Continuous face, sleeve and trouser surfaces with blended jaw/shoulder/elbow/knee/ankle weights, vented cloth, 19 joints. Left stance [0,.56], right phase +.5. Heel-to-toe roll, continuous bend/stride/recovery with shared tangents, 8.8cm peak clearance, broad 4cm support-phase pelvis rise, lateral weight transfer, pelvis/chest counterrotation, opposite delayed arms and coat. Visible 9-degree forward torso lean shared by pelvis/chest, stabilized head, world-space planted-foot IK.",
+      "animationNotes": "240fps exact loops: planted straight-leg Idle 2s, analytic two-bone IK Walk 1s at 1.4m/s, role-specific standing Talk 2s. Continuous face, sleeve and trouser surfaces with blended jaw/shoulder/elbow/knee/ankle weights, vented cloth, 24 joints. Left stance [0,.56], right phase +.5. Heel-to-toe roll, continuous bend/stride/recovery with shared tangents, 8.8cm peak clearance, broad 4cm support-phase pelvis rise, lateral weight transfer, pelvis/chest counterrotation, opposite delayed arms and coat. Visible 9-degree forward torso lean shared by pelvis/chest, stabilized head, world-space planted-foot IK. Refined facial curves, layered hair, articulated fingers, shaped soles and a weighted eyelid blink in Idle and Talk. Weighted Chest, Neck and paired Clavicle joints share breathing and delayed walking counterrotation with stabilized gaze and wrist follow-through.",
       "locomotion": {
         "speed": 1.4,
         "duration": 1.0
@@ -1454,23 +1454,23 @@
       },
       "forward": "+Z",
       "feetY": 0,
-      "bytes": 648644,
-      "triangles": 9180,
+      "bytes": 884984,
+      "triangles": 15136,
       "bounds": {
         "min": [
-          -0.37352,
+          -0.34668,
           0.0,
-          -0.14132
+          -0.14181
         ],
         "max": [
-          0.37352,
-          1.76247,
-          0.1935
+          0.34668,
+          1.72474,
+          0.18628
         ]
       },
       "meshes": 1,
       "materials": 10,
-      "height": 1.7625
+      "height": 1.7247
     },
     "scientist": {
       "file": "scientist.glb",
@@ -1479,7 +1479,7 @@
         "Walk",
         "Talk"
       ],
-      "animationNotes": "240fps exact loops: planted straight-leg Idle 2s, analytic two-bone IK Walk 1s at 1.4m/s, role-specific standing Talk 2s. Continuous face, sleeve and trouser surfaces with blended jaw/shoulder/elbow/knee/ankle weights, vented cloth, 19 joints. Left stance [0,.56], right phase +.5. Heel-to-toe roll, continuous bend/stride/recovery with shared tangents, 8.8cm peak clearance, broad 4cm support-phase pelvis rise, lateral weight transfer, pelvis/chest counterrotation, opposite delayed arms and coat. Visible 9-degree forward torso lean shared by pelvis/chest, stabilized head, world-space planted-foot IK.",
+      "animationNotes": "240fps exact loops: planted straight-leg Idle 2s, analytic two-bone IK Walk 1s at 1.4m/s, role-specific standing Talk 2s. Continuous face, sleeve and trouser surfaces with blended jaw/shoulder/elbow/knee/ankle weights, vented cloth, 26 joints. Left stance [0,.56], right phase +.5. Heel-to-toe roll, continuous bend/stride/recovery with shared tangents, 8.8cm peak clearance, broad 4cm support-phase pelvis rise, lateral weight transfer, pelvis/chest counterrotation, opposite delayed arms and coat. Visible 9-degree forward torso lean shared by pelvis/chest, stabilized head, world-space planted-foot IK. Refined facial curves, layered hair, articulated fingers, shaped soles and a weighted eyelid blink in Idle and Talk. Weighted Chest, Neck and paired Clavicle joints share breathing and delayed walking counterrotation with stabilized gaze and wrist follow-through. Paired weighted CoatTip joints add delayed hem flex.",
       "locomotion": {
         "speed": 1.4,
         "duration": 1.0
@@ -1493,24 +1493,24 @@
       },
       "forward": "+Z",
       "feetY": 0,
-      "bytes": 667524,
-      "triangles": 9664,
+      "bytes": 945740,
+      "triangles": 16818,
       "bounds": {
         "min": [
-          -0.37352,
+          -0.33168,
           0.0,
-          -0.21519
+          -0.21366
         ],
         "max": [
-          0.37352,
-          1.76247,
-          0.1935
+          0.33168,
+          1.72841,
+          0.18628
         ]
       },
       "meshes": 1,
-      "materials": 13,
-      "height": 1.7625
+      "materials": 11,
+      "height": 1.7284
     }
   },
-  "totalBytes": 7722060
+  "totalBytes": 8824056
 }

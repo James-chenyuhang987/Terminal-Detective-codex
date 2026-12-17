@@ -88,7 +88,11 @@ test('the viewer uses the selected public target, provides native keyboard contr
     tree = app.render();
     assert.equal(button(tree, language === 'zh' ? '放大物件' : 'Enlarge object').props.disabled, true);
     assert.equal(descendants(tree, node => node.type === 'group' && Boolean(node.props.rotation))[0].props.scale, 1.6);
+    let orbitResets = 0;
+    const controls = descendants(tree, node => node.type === OrbitControls)[0];
+    controls.ref.current = { reset() { orbitResets++; } };
     button(tree, language === 'zh' ? '重置角度' : 'Reset view').props.onClick();
+    assert.equal(orbitResets, 1, 'drag and pinch gestures reset with the keyboard controls');
     tree = app.render();
     assert.equal(descendants(tree, node => node.type === 'group' && Boolean(node.props.rotation))[0].props.scale, 1);
     assert.ok(descendants(tree, node => node.type === 'button').every(node => node.props.type === 'button'));
