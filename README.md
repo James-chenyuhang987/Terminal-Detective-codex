@@ -2,9 +2,22 @@
 
 一款中英双语的赛博朋克战术侦探游戏。玩家既是侦探，也是探员队伍的指挥者：组建小队、选择行动、审讯嫌疑人、连接证据，最终提交结构化报告还原真相。
 
-**在线体验：** [terminal-detective-codex.terminal-detective.workers.dev](https://terminal-detective-codex.terminal-detective.workers.dev/)
+**在线体验：** [Cloudflare Worker 主站](https://terminal-detective-codex.terminal-detective.workers.dev/) · [GitHub Pages 镜像](https://james-chenyuhang987.github.io/Terminal-Detective-codex/)
 
-[更新日志](CHANGELOG.md) · 按日期查看玩法、界面、角色动作和工程改动。
+[更新日志](CHANGELOG.md) · [最新生产部署](https://github.com/James-chenyuhang987/Terminal-Detective-codex/actions/runs/49959518854) · 按日期查看玩法、界面、角色动作和工程改动。
+
+## 当前版本
+
+生产版本已包含角色动作 V12 和双击疾跑。侦探在普通行走与勘查慢走时会延迟带动手腕和指尖，经过调查点时会先移动视线，再转动头部。眨眼、眉毛和嘴角拥有独立的现场表现层。
+
+现场移动支持以下方式。
+
+- 使用 WASD、方向键或触屏方向按钮移动。
+- 按住 R 疾跑。
+- 在 300 毫秒内双击同一个 W、A、S 或 D 键，并保持第二次按下的状态来疾跑。
+- 松开疾跑键后恢复当前步态。松开全部移动键后角色停止移动。
+
+双击疾跑和 V12 行走神态的[逐帧播放器](art/theater/validation-motion-v12/review.html)、[动作对比视频](art/theater/validation-motion-v12/comparison.mp4)、[案发现场演示](art/theater/validation-motion-v12/field.mp4)和[验证记录](art/theater/validation-motion-v12/validation.json)已随仓库保存。最新生产提交为 [`d41b3eb`](https://github.com/James-chenyuhang987/Terminal-Detective-codex/commit/d41b3eb4d8aea41f614ecde535196b5f579246e7)。
 
 ## 核心玩法：现场调查版本 2
 
