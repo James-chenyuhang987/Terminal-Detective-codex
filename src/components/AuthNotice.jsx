@@ -5,9 +5,8 @@ import { useLang } from '@/lib/lang.jsx';
 
 const COPY = {
   zh: {
-    password_reset_complete: '密码已重置，请使用新密码登录。',
-    verification_incomplete: '验证链接无效、已过期或尚未完成。请在验证页面重新发送邮件。',
-    github_linked: 'GitHub 已成功绑定到当前侦探账号。',
+    provider_linked: '新的登录方式已绑定到当前侦探账号。',
+    redirect_incomplete: '未能恢复授权，请允许弹窗后重试。',
     reauthenticated: '身份已重新确认，请再次执行刚才的账户操作。',
     invalid_credential: '登录凭据已失效，请重新登录。',
     account_exists: '该凭据已属于其他账号，请使用原登录方式。',
@@ -21,15 +20,13 @@ const COPY = {
     rate_limited: '操作过于频繁，请稍后再试。',
     github_cancelled: 'GitHub 授权已取消。',
     google_cancelled: 'Google 授权已取消。',
-    action_expired: '认证链接无效或已过期，请重新发起操作。',
     account_disabled: '该账号已停用，请联系管理员。',
     unknown: '认证操作未完成，请稍后重试。',
     close: '关闭提示',
   },
   en: {
-    password_reset_complete: 'Password reset complete. Sign in with your new password.',
-    verification_incomplete: 'The verification link is invalid, expired, or incomplete. Resend it from the verification screen.',
-    github_linked: 'GitHub is now linked to this detective account.',
+    provider_linked: 'The new sign-in method is linked to this account.',
+    redirect_incomplete: 'Sign-in could not resume. Allow popups and try again.',
     reauthenticated: 'Identity confirmed. Run the account action again.',
     invalid_credential: 'Your sign-in credential expired. Sign in again.',
     account_exists: 'That credential belongs to another account. Use its original sign-in method.',
@@ -43,7 +40,6 @@ const COPY = {
     rate_limited: 'Too many attempts. Wait and try again.',
     github_cancelled: 'GitHub authorization was cancelled.',
     google_cancelled: 'Google authorization was cancelled.',
-    action_expired: 'The authentication link is invalid or expired. Start the action again.',
     account_disabled: 'This account is disabled. Contact an administrator.',
     unknown: 'The authentication action did not complete. Try again shortly.',
     close: 'Dismiss notice',

@@ -17,7 +17,8 @@ const CONTENT_SECURITY_POLICY = [
   "object-src 'none'",
   "frame-ancestors 'none'",
   "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com",
-  "script-src 'self'",
+  // Firebase Auth loads the Google API iframe bridge for both OAuth providers.
+  "script-src 'self' https://apis.google.com",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",

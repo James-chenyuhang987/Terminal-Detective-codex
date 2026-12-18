@@ -4,30 +4,28 @@ import assert from 'node:assert/strict';
 import {
   AUTH_FEEDBACK_CODES,
   authRedirectFeedback,
-  hasGitHubProvider,
-  hasGoogleProvider,
-  hasPasswordProvider,
   mapFirebaseAuthError,
-  providerIds,
-  validatePassword,
 } from '../src/lib/authErrors.js';
+import { gameToken, providerIds } from '../src/lib/authProviders.js';
 import { isRecentAuthTime } from '../src/lib/authSession.js';
 
-test('email passwords require length, a letter and a number', () => {
-  assert.equal(validatePassword('detective9').valid, true);
-  assert.equal(validatePassword('short1').valid, false);
-  assert.equal(validatePassword('letters-only').number, false);
-  assert.equal(validatePassword('12345678').letter, false);
-  assert.equal(validatePassword(`a1${'x'.repeat(63)}`).valid, false);
+test('the current sign-in method is checked independently of linked identities on every refresh', async () => {
+  const user = {
+    providerData: [{ providerId: 'google.com' }],
+    getIdTokenResult: async force => ({ token: 'token', signInProvider: force ? 'password' : 'google.com' }),
+  };
+  assert.equal(await gameToken(user), 'token');
+  await assert.rejects(gameToken(user, true), e => e.code === 'AUTH_PROVIDER_NOT_ALLOWED' && e.httpStatus === 403);
+  assert.equal(await gameToken(null), '');
 });
 
 test('Firebase errors map to stable player-facing categories', () => {
   assert.equal(mapFirebaseAuthError({ code: 'auth/invalid-credential' }), AUTH_FEEDBACK_CODES.INVALID_CREDENTIAL);
-  assert.equal(mapFirebaseAuthError({ code: 'auth/email-already-in-use' }), AUTH_FEEDBACK_CODES.EMAIL_IN_USE);
+  assert.equal(mapFirebaseAuthError({ code: 'auth/email-already-in-use' }), AUTH_FEEDBACK_CODES.ACCOUNT_EXISTS);
   assert.equal(mapFirebaseAuthError({ code: 'auth/too-many-requests' }), AUTH_FEEDBACK_CODES.RATE_LIMITED);
   assert.equal(mapFirebaseAuthError({ code: 'auth/popup-closed-by-user' }), AUTH_FEEDBACK_CODES.GITHUB_CANCELLED);
   assert.equal(mapFirebaseAuthError({ code: 'auth/account-exists-with-different-credential' }), AUTH_FEEDBACK_CODES.ACCOUNT_EXISTS);
-  assert.equal(mapFirebaseAuthError({ code: 'auth/invalid-action-code' }), AUTH_FEEDBACK_CODES.ACTION_EXPIRED);
+  assert.equal(mapFirebaseAuthError({ code: 'auth/popup-closed-by-user' }, 'google.com'), AUTH_FEEDBACK_CODES.GOOGLE_CANCELLED);
   assert.equal(mapFirebaseAuthError({ code: 'auth/user-mismatch' }), AUTH_FEEDBACK_CODES.INVALID_CREDENTIAL);
   assert.equal(mapFirebaseAuthError({ name: 'AbortError' }), AUTH_FEEDBACK_CODES.NETWORK);
   assert.equal(mapFirebaseAuthError({ code: 'auth/unauthorized-domain' }), AUTH_FEEDBACK_CODES.DOMAIN_UNAUTHORIZED);
@@ -41,7 +39,7 @@ test('redirect errors are reduced to safe feedback categories', () => {
   assert.equal(authRedirectFeedback({ error_code: 'too_many_attempts' }), AUTH_FEEDBACK_CODES.RATE_LIMITED);
   assert.equal(authRedirectFeedback({ error_code: 'auth/too-many-requests' }), AUTH_FEEDBACK_CODES.RATE_LIMITED);
   assert.equal(authRedirectFeedback({ error_description: 'unauthorized redirect domain' }), AUTH_FEEDBACK_CODES.DOMAIN_UNAUTHORIZED);
-  assert.equal(authRedirectFeedback({ error_description: 'auth/invalid-action-code' }), AUTH_FEEDBACK_CODES.ACTION_EXPIRED);
+  assert.equal(authRedirectFeedback({ error_description: 'auth/operation-not-allowed' }), AUTH_FEEDBACK_CODES.PROVIDER_DISABLED);
   assert.equal(authRedirectFeedback({}), '');
 });
 
@@ -60,8 +58,7 @@ test('provider helpers deduplicate Firebase identities', () => {
     { providerId: 'github.com' },
     { providerId: 'github.com' },
   ] };
-  assert.deepEqual(providerIds(user), ['password', 'github.com']);
-  assert.equal(hasPasswordProvider(user), true);
-  assert.equal(hasGitHubProvider(user), true);
-  assert.equal(hasGoogleProvider({ providerData: [{ providerId: 'google.com' }] }), true);
+  assert.deepEqual(providerIds(user), ['github.com']);
+  assert.deepEqual(providerIds({ providerData: [{ providerId: 'google.com' }, { providerId: 'phone' }] }), ['google.com']);
+  assert.deepEqual(providerIds(null), []);
 });

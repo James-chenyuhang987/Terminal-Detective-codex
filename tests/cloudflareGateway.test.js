@@ -89,6 +89,7 @@ test('auth configuration requires a real Firebase project id', async () => {
     primary: 'firebase',
     firebase: false,
     firebase_project_id: '',
+    allowed_providers: [],
     email_password: false,
     github: false,
     google: false,
@@ -103,7 +104,8 @@ test('auth configuration requires a real Firebase project id', async () => {
     primary: 'firebase',
     firebase: true,
     firebase_project_id: 'terminal-detective-test',
-    email_password: true,
+    allowed_providers: ['google.com', 'github.com'],
+    email_password: false,
     github: true,
     google: true,
     ready: true,
@@ -222,6 +224,7 @@ test('authenticated stateless rule probes are retired before private evaluation 
   const now = Math.floor(Date.now() / 1000);
   const token = await new SignJWT({
     sub: USER_ID, email: 'detective@example.com', email_verified: true,
+    firebase: { sign_in_provider: 'google.com', identities: { 'google.com': ['1'] } },
     aud: projectId, iss: `https://securetoken.google.com/${projectId}`,
     iat: now - 30, auth_time: now - 60, exp: now + 3600,
   }).setProtectedHeader({ alg: 'RS256', kid: 'gateway-retired-rule-key' }).sign(pair.privateKey);

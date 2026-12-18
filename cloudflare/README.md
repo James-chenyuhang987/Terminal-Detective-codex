@@ -7,9 +7,9 @@ Health check: `https://terminal-detective-codex.terminal-detective.workers.dev/a
 ## Architecture
 
 - Cloudflare Workers Assets serves the Vite application and SPA routes.
-- Firebase Authentication owns email/password, email verification, password reset, Google sign-in and GitHub sign-in.
+- Firebase Authentication accepts Google and GitHub only. Turn off email/password, email links, anonymous sign-in and all other providers.
 - The browser sends a short-lived Firebase ID token in the `Authorization: Bearer` header.
-- The Worker uses `jose` to verify the RS256 signature, Google certificate `kid`, issuer, audience, `exp`, `iat`, `auth_time`, UID and verified-email claim.
+- The Worker uses `jose` to verify the RS256 signature, Google certificate `kid`, issuer, audience, `exp`, `iat`, `auth_time`, UID and the current sign-in provider. Linked identities alone never authorize access.
 - Cloudflare D1 stores profiles and game progress under the Firebase UID.
 - D1 is authoritative for resources, progression and paid investigation runs. Browsers submit allowlisted intents, never economic patches or run snapshots. Profile and run operation ledgers bind each intent to an owner, revision, hash and persisted result for idempotent retries.
 - Protected detective rules execute inside the Worker and never enter the browser bundle.
@@ -76,9 +76,13 @@ Certificate refreshes are shared across concurrent requests. The 3.5-second dead
 
 ## Google and GitHub providers
 
-Enable **Google** in Firebase Authentication → Sign-in method for the one-click sign-in button. Google accounts normally arrive with a verified email, so new players can enter without the email verification round trip required by email/password registration. The Worker still requires a verified Firebase ID token and bootstraps the same D1 profile and save library as every other provider.
+Enable **Google** and **GitHub** in Firebase Authentication → Sign-in method. Set the Google public app name and support email. Authorize the Worker hostname, GitHub Pages hostname and `localhost`. The local launcher binds to the loopback address and opens the game with the authorized `localhost` hostname.
 
-Add the production Worker, GitHub Pages (when enabled), `localhost` and `127.0.0.1` to Firebase Authentication → Settings → Authorized domains before testing popup or redirect sign-in.
+Only signed ID tokens whose `firebase.sign_in_provider` is `google.com` or `github.com` can bootstrap a session or touch protected routes. A legacy password token remains ineligible even when its account has a linked OAuth identity. Disabling password login keeps account records and saves. Check access for password-only players before rollout and use a verified recovery procedure if needed.
+
+The UID owns the profile. When no verified email is available, the existing unique, non-null email column stores a private `uid:` key with the hex-encoded UID to preserve case under SQLite NOCASE. API responses return a null email and false verification flag in that case. Verified address collisions between UIDs return a conflict without merging saves.
+
+`npm run auth:check` calls Firebase's public project and authorization URI endpoints without any user identifier. It verifies the Web App project number, authorized hosts and both authorization callbacks before deployment. This does not exercise user consent or a token exchange. Check both with a browser. The Worker configuration endpoint advertises the allowed providers separately from D1 readiness.
 
 ### GitHub provider
 
@@ -91,7 +95,7 @@ Authorization callback URL: https://<FIREBASE_PROJECT_ID>.firebaseapp.com/__/aut
 
 Enter the GitHub Client ID and Client Secret only in Firebase Authentication → Sign-in method → GitHub. Do not add the secret to this repository, a `VITE_` variable, or Wrangler.
 
-Enable one-account-per-email and email-enumeration protection. Add every frontend hostname that can start Firebase Authentication—including the production Worker, GitHub Pages when enabled, `localhost` and `127.0.0.1`—to Firebase Authentication → Settings → Authorized domains.
+Enable one-account-per-email and email-enumeration protection. Add every frontend hostname that can start Firebase Authentication—including the production Worker, GitHub Pages when enabled and `localhost`—to Firebase Authentication → Settings → Authorized domains.
 
 The production workflow reads the four `VITE_FIREBASE_*` values from GitHub Actions repository variables. Configure `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID` and `VITE_FIREBASE_APP_ID` before enabling deployment. These are public Web App identifiers; the GitHub Client Secret remains only in Firebase.
 
@@ -143,7 +147,7 @@ For an explicitly approved manual code deployment, `npm run cloudflare:deploy` r
 | `VITE_FIREBASE_PROJECT_ID` | Expected public Firebase project shared by frontend and Worker. |
 | `VITE_APP_ID` | Expected application ID embedded in the frontend. |
 
-Each bounded round separately checks `GET /api/cloudflare/status` (`ok`, service, mode, Firebase, database and schema), `GET /api/auth/config` (ready, primary provider, Firebase project and database/schema checks), the homepage build meta marker, and every linked module entry, stylesheet and module preload. Valid meta attribute ordering, spacing, quotes and self-closing forms are accepted without weakening the exact SHA comparison. Entry assets must be nonempty, use the proper JavaScript/CSS MIME type and not return an HTML SPA fallback. Pages assets must resolve inside the deployed subpath. The downloaded entry JS must contain the actual Vite runtime APP_ID, Firebase project and API URL settings: `same-origin` on Worker, the exact expected Worker origin on Pages. An unrelated URL or extra meta marker is not configuration proof.
+Each bounded round separately checks `GET /api/cloudflare/status` (`ok`, service, mode, Firebase, database and schema), `GET /api/auth/config` (ready, Firebase project, Google/GitHub-only policy and database/schema checks), the homepage build meta marker, and every linked module entry, stylesheet and module preload. Valid meta attribute ordering, spacing, quotes and self-closing forms are accepted without weakening the exact SHA comparison. Entry assets must be nonempty, use the proper JavaScript/CSS MIME type and not return an HTML SPA fallback. Pages assets must resolve inside the deployed subpath. The downloaded entry JS must contain the actual Vite runtime APP_ID, Firebase project and API URL settings: `same-origin` on Worker, the exact expected Worker origin on Pages. An unrelated URL or extra meta marker is not configuration proof.
 
 The fixed production ceilings are **5 rounds**, **10 seconds per request including its response body**, **120 seconds overall**, and **2 seconds between retryable rounds**. Only network failures, timeouts, HTTP `429`/`5xx`, stale/missing deployment content and temporarily absent assets retry. Invalid JSON, known configuration/project mismatches, unexpected redirects, incorrect asset MIME and HTTP `403` fail immediately; the gate never bypasses a challenge. Exhaustion always exits nonzero. Diagnostics identify public stages, bounded round/status/error codes and sanitized expected/actual SHAs, never response bodies, tokens or player records.
 

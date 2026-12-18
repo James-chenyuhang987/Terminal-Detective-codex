@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { compileFunction } from 'node:vm';
 import ts from 'typescript';
+import * as providers from '../src/lib/authProviders.js';
 import * as authErrors from '../src/lib/authErrors.js';
 import { createSessionBootstrap } from '../src/lib/authSession.js';
 
@@ -26,7 +27,9 @@ const deferred = () => {
   const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
   return { promise, resolve, reject };
 };
-const user = uid => ({ uid, emailVerified: true, email: `${uid}@example.com`, getIdToken: async () => uid });
+const user = uid => ({ uid, emailVerified: true, email: `${uid}@example.com`, getIdToken: async () => uid,
+  async getIdTokenResult(force) { return { token: await this.getIdToken(force), signInProvider: this.provider || 'google.com' }; },
+});
 
 function harness({ readiness = async () => true, session = async token => ({ authenticated: true, user: { id: token } }), redirect = async () => null } = {}) {
   let cursor = 0; let dirty = true; let value; let observer; let online;
@@ -39,7 +42,7 @@ function harness({ readiness = async () => true, session = async token => ({ aut
     return slots[i].value;
   };
   const bindings = {
-    ...authErrors,
+    ...authErrors, ...providers,
     React: { createElement: (_type, props) => props.value }, createContext: () => ({ Provider: 'Auth' }),
     useRef: initial => { const i = cursor++; slots[i] ||= { current: initial }; return slots[i]; },
     useState: initial => {
@@ -96,7 +99,7 @@ test('a delayed readiness success or error cannot restore a signed-out Firebase 
     await stale; await app.flush();
     assert.equal(app.value.firebaseUser, null);
     assert.equal(app.value.user, null);
-    assert.equal(app.value.verificationEmail, '');
+    assert.equal('verificationPending' in app.value, false);
     assert.equal(app.value.isAuthenticated, false);
     assert.deepEqual(app.sessionCalls, []);
     app.unmount();
@@ -294,4 +297,33 @@ test('unmount while redirect initialization waits does not install a leaked toke
   redirect.resolve(null);
   await app.flush();
   assert.equal(app.subscribed, false);
+});
+
+test('old sessions including verified passwords linked with Google are retired without bootstrapping', async () => {
+  for (const emailVerified of [false, true]) {
+    const app = harness();
+    await app.flush();
+    await app.emit({ ...user('legacy'), emailVerified, provider: 'password', providerData: [{ providerId: 'google.com' }] });
+    await app.flush();
+    assert.equal(app.auth.currentUser, null);
+    assert.equal(app.value.isAuthenticated, false);
+    assert.equal(renderedAuthRoute(app.value), 'sign-in');
+    assert.deepEqual(app.sessionCalls, []);
+    await app.emit({ ...user('github'), email: null, emailVerified: false, provider: 'github.com' });
+    await app.flush();
+    assert.deepEqual(app.sessionCalls, ['github']);
+    assert.equal(renderedAuthRoute(app.value), 'profile-game-shell');
+    app.unmount();
+  }
+});
+
+test('a session from a different UID never mounts a game profile', async () => {
+  const app = harness({ session: async () => ({ authenticated: true, user: { id: 'other' } }) });
+  await app.flush();
+  await app.emit(user('owner'));
+  await app.flush();
+  assert.equal(renderedAuthRoute(app.value), 'sign-in');
+  assert.equal(app.value.authServiceError, authErrors.AUTH_FEEDBACK_CODES.BACKEND_MISMATCH);
+  assert.equal(app.value.user, null);
+  app.unmount();
 });

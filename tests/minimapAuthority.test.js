@@ -8,7 +8,6 @@ import ts from 'typescript';
 import { Case_Data_Lvl_01, Case_Data_Lvl_02, localizeCase } from '../src/game/caseData.js';
 import { ICON_PATHS, resolveIconName, iconTextParts } from '../src/components/ui/iconData.js';
 import { noirColor } from '../src/components/ui/palette.js';
-import { AUTH_EMAIL_LANGUAGE_KEY } from '../src/lib/authEmail.js';
 
 // Compile the actual production component and its real language/icon providers;
 // no replica map reducer or extracted JSX is used by these render assertions.
@@ -27,7 +26,7 @@ function load(path, imports, bindings = {}) {
 const react = { ...React, default: React };
 const icons = load('components/ui/Icon.jsx', { react, './iconData.js': { ICON_PATHS, resolveIconName, iconTextParts } });
 function renderMap(props, lang = 'zh') {
-  const language = load('lib/lang.jsx', { react, '@/lib/authEmail': { AUTH_EMAIL_LANGUAGE_KEY } }, {
+  const language = load('lib/lang.jsx', { react }, {
     localStorage: { getItem: () => lang },
   });
   const { default: MiniMap } = load('components/game/MiniMap.jsx', {

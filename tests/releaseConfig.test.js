@@ -180,7 +180,7 @@ const workflow = readFileSync(new URL('../.github/workflows/deploy-pages.yml', i
 const [workerJob, pagesJob] = workflow.split('\n  deploy-pages:');
 const workerOrigin = 'https://terminal-detective-codex.terminal-detective.workers.dev';
 
-test('Worker release uses the strict Node smoke gate after the unchanged full deploy command', () => {
+test('Worker release uses the strict Node smoke gate after the full deploy command', () => {
   assert.match(workerJob, /run: npm run cloudflare:deploy/);
   assert.ok(workerJob.indexOf('name: Smoke test Worker') > workerJob.indexOf('run: npm run cloudflare:deploy'));
   assert.match(workerJob, /SMOKE_TARGET: worker/);
@@ -228,6 +228,6 @@ test('both release gates inherit exact build/config values and cannot mask failu
   assert.equal((workflow.match(/run: node scripts\/smoke-production\.mjs/g) || []).length, 2);
   assert.doesNotMatch(workflow, /continue-on-error|always\(\)|\|\|\s*true|grep -E|curl --fail-with-body|d1 migrations|cloudflare:d1:remote/);
   const { scripts } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(scripts['cloudflare:deploy'], 'npm test && npm run typecheck && npm run lint && npm run security:check && npm run cloudflare:check && wrangler deploy');
+  assert.equal(scripts['cloudflare:deploy'], 'npm test && npm run typecheck && npm run lint && npm run security:check && npm run cloudflare:check && npm run auth:check && wrangler deploy');
   assert.doesNotMatch(scripts['cloudflare:deploy'], /migration|d1:remote/);
 });

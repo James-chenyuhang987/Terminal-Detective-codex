@@ -1,19 +1,14 @@
 const STORAGE_KEY = 'td_firebase_auth_throttle_v1';
 const ACTION_STORAGE_PREFIX = `${STORAGE_KEY}:`;
-const SUCCESS_COOLDOWN_MS = 60_000;
 const RATE_LIMIT_BACKOFF_MS = Object.freeze([120_000, 240_000, 480_000, 900_000]);
 
 export const AUTH_THROTTLE_ACTIONS = Object.freeze({
-  EMAIL_LOGIN: 'email_login',
-  REGISTER: 'register',
-  VERIFY_EMAIL: 'verify_email',
-  RESET_PASSWORD: 'reset_password',
   GITHUB_LOGIN: 'github_login',
   GOOGLE_LOGIN: 'google_login',
 });
 
 function storageOrDefault(storage) {
-  return storage || (typeof localStorage === 'undefined' ? null : localStorage);
+  try { return storage || globalThis.localStorage; } catch { return null; }
 }
 
 function emptyState() {
@@ -74,11 +69,6 @@ export function authThrottleRemaining(action, storage, now = Date.now()) {
   return Math.max(0, Math.ceil((actionState(action, storage).until - now) / 1000));
 }
 
-export function recordAuthSuccess(action, storage, now = Date.now(), cooldownMs = SUCCESS_COOLDOWN_MS) {
-  writeActionState(action, { until: now + cooldownMs, strikes: 0 }, storage);
-  return Math.ceil(cooldownMs / 1000);
-}
-
 export function recordAuthRateLimit(action, storage, now = Date.now()) {
   const previous = actionState(action, storage);
   const strikes = Math.min(previous.strikes + 1, RATE_LIMIT_BACKOFF_MS.length);
@@ -94,7 +84,6 @@ export function clearAuthThrottle(action, storage) {
 export const authThrottleInternals = Object.freeze({
   STORAGE_KEY,
   actionStorageKey,
-  SUCCESS_COOLDOWN_MS,
   RATE_LIMIT_BACKOFF_MS,
   readState,
 });

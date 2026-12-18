@@ -1,31 +1,21 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  EmailAuthProvider,
   GithubAuthProvider,
   GoogleAuthProvider,
-  createUserWithEmailAndPassword,
-  getIdTokenResult,
   getRedirectResult,
-  linkWithCredential,
   linkWithPopup,
   linkWithRedirect,
   onIdTokenChanged,
-  reauthenticateWithCredential,
   reauthenticateWithPopup,
   reauthenticateWithRedirect,
-  reload,
-  sendEmailVerification,
-  sendPasswordResetEmail,
-  signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
   signOut,
   unlink,
-  updatePassword,
 } from 'firebase/auth';
 import { appParams } from '@/lib/app-params';
-import { prepareAuthEmail } from '@/lib/authEmail';
-import { AUTH_FEEDBACK_CODES, AUTH_NOTICE_CODES, hasGitHubProvider, hasGoogleProvider, mapFirebaseAuthError, providerIds, validatePassword } from '@/lib/authErrors';
+import { AUTH_FEEDBACK_CODES, AUTH_NOTICE_CODES, mapFirebaseAuthError } from '@/lib/authErrors';
+import { gameToken, isGameProvider, providerIds } from '@/lib/authProviders';
 import { consumeCapturedAuthReturn } from '@/lib/authReturn';
 import { firebaseAuthReady, firebasePublicConfig, isFirebaseConfigured } from '@/lib/firebase';
 import { createSessionBootstrap, isRecentAuthTime } from '@/lib/authSession';
@@ -35,7 +25,6 @@ import {
   authThrottleRemaining,
   clearAuthThrottle,
   recordAuthRateLimit,
-  recordAuthSuccess,
 } from '@/lib/authThrottle';
 import { requestAuthReadiness } from '@/lib/authReadiness';
 
@@ -51,29 +40,19 @@ function feedbackError(code, cause) {
   return error;
 }
 
-function feedbackCodeFor(error) {
-  return error?.feedbackCode || mapFirebaseAuthError(error);
+function feedbackCodeFor(error, provider = '') {
+  return error?.feedbackCode || mapFirebaseAuthError(error, provider);
 }
 
 function isRecoverableAuthFailure(code, error) {
   const status = Number(error?.httpStatus || error?.cause?.httpStatus) || 0;
   return code === AUTH_FEEDBACK_CODES.NETWORK
     || code === AUTH_FEEDBACK_CODES.BACKEND_NOT_READY
-    || RECOVERABLE_AUTH_STATUSES.has(status);
-}
-
-function normalizeEmail(value) {
-  return String(value || '').trim().toLowerCase();
+    || (status !== 0 && RECOVERABLE_AUTH_STATUSES.has(status));
 }
 
 function firebasePrincipal(user) {
-  return user?.uid ? `${user.uid}:${user.emailVerified ? 'verified' : 'unverified'}` : '';
-}
-
-function actionUrl(kind = 'verified') {
-  const url = new URL(import.meta.env.BASE_URL || '/', window.location.origin);
-  url.searchParams.set('auth', kind);
-  return url.toString();
+  return user?.uid || '';
 }
 
 function requireThrottle(action) {
@@ -83,7 +62,9 @@ function requireThrottle(action) {
 }
 
 function rememberRedirectAction(action) {
-  try { sessionStorage.setItem(REDIRECT_ACTION_KEY, action); } catch { /* redirect can continue without a notice */ }
+  try { sessionStorage.setItem(REDIRECT_ACTION_KEY, action); } catch {
+    throw feedbackError(AUTH_FEEDBACK_CODES.BROWSER_UNSUPPORTED);
+  }
 }
 
 function consumeRedirectAction() {
@@ -96,18 +77,30 @@ function consumeRedirectAction() {
   }
 }
 
-function githubProvider() {
-  const provider = new GithubAuthProvider();
-  provider.addScope('read:user');
-  provider.addScope('user:email');
+function oauthProvider(id) {
+  if (!isGameProvider(id)) throw feedbackError(AUTH_FEEDBACK_CODES.PROVIDER_NOT_ALLOWED);
+  const provider = id === 'google.com' ? new GoogleAuthProvider() : new GithubAuthProvider();
+  if (id === 'github.com') provider.addScope('user:email');
   provider.setCustomParameters({ prompt: 'select_account' });
   return provider;
 }
 
-function googleProvider() {
-  const provider = new GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: 'select_account' });
-  return provider;
+async function authorize(id, action, target, popup, redirect) {
+  const provider = oauthProvider(id);
+  try {
+    return await popup(target, provider);
+  } catch (error) {
+    const code = feedbackCodeFor(error, id);
+    if (code !== AUTH_FEEDBACK_CODES.POPUP_BLOCKED) throw feedbackError(code, error);
+    rememberRedirectAction(id + '-' + action);
+    try {
+      await redirect(target, provider);
+      return null;
+    } catch (redirectError) {
+      consumeRedirectAction();
+      throw feedbackError(feedbackCodeFor(redirectError, id), redirectError);
+    }
+  }
 }
 
 async function readJson(response) {
@@ -128,17 +121,13 @@ async function requestCloudflareSession(token, { signal } = {}) {
   const payload = await readJson(response);
   if (!response.ok || !payload?.authenticated || !payload?.user) {
     const code = payload?.code || payload?.error || (response.status === 401 ? 'UNAUTHENTICATED' : 'AUTH_BACKEND_UNAVAILABLE');
-    const feedbackCode = code === 'EMAIL_UNVERIFIED'
-      ? AUTH_FEEDBACK_CODES.EMAIL_UNVERIFIED
-      : code === 'FIREBASE_NOT_CONFIGURED'
-        ? AUTH_FEEDBACK_CODES.CONFIG_MISSING
-        : code === 'FIREBASE_PROFILE_CONFLICT'
-          ? AUTH_FEEDBACK_CODES.PROFILE_CONFLICT
-          : code === 'DATABASE_UNAVAILABLE' || code === 'AUTH_BACKEND_NOT_READY'
-            ? AUTH_FEEDBACK_CODES.BACKEND_NOT_READY
-            : response.status === 401
-              ? AUTH_FEEDBACK_CODES.INVALID_CREDENTIAL
-              : AUTH_FEEDBACK_CODES.NETWORK;
+    const feedbackCode = {
+      AUTH_PROVIDER_NOT_ALLOWED: AUTH_FEEDBACK_CODES.PROVIDER_NOT_ALLOWED,
+      FIREBASE_NOT_CONFIGURED: AUTH_FEEDBACK_CODES.CONFIG_MISSING,
+      FIREBASE_PROFILE_CONFLICT: AUTH_FEEDBACK_CODES.PROFILE_CONFLICT,
+      DATABASE_UNAVAILABLE: AUTH_FEEDBACK_CODES.BACKEND_NOT_READY,
+      AUTH_BACKEND_NOT_READY: AUTH_FEEDBACK_CODES.BACKEND_NOT_READY,
+    }[code] || (response.status === 401 ? AUTH_FEEDBACK_CODES.INVALID_CREDENTIAL : AUTH_FEEDBACK_CODES.NETWORK);
     const error = feedbackError(feedbackCode, payload);
     error.httpStatus = response.status;
     throw error;
@@ -157,7 +146,6 @@ export function AuthProvider({ children }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoadingAuth, setIsLoadingAuth] = useState(true);
   const [authChecked, setAuthChecked] = useState(false);
-  const [verificationEmail, setVerificationEmail] = useState('');
   const [authServiceError, setAuthServiceError] = useState('');
   const [authNotice, setAuthNotice] = useState(null);
   const [authBackendReady, setAuthBackendReady] = useState(false);
@@ -226,8 +214,7 @@ export function AuthProvider({ children }) {
     const previousUid = authenticatedUidRef.current;
     const preserveSession = Boolean(nextUser?.uid && previousUid === nextUser.uid);
     setFirebaseUser(nextUser || null);
-    setVerificationEmail(nextUser?.email || '');
-    setAuthServiceError('');
+
     if (!nextUser) {
       authenticatedUidRef.current = '';
       sessionRetryUidRef.current = '';
@@ -235,21 +222,17 @@ export function AuthProvider({ children }) {
       setIsAuthenticated(false);
       return null;
     }
-    if (!nextUser.emailVerified) {
-      authenticatedUidRef.current = '';
-      sessionRetryUidRef.current = '';
-      setUser(null);
-      setIsAuthenticated(false);
-      setAuthServiceError(AUTH_FEEDBACK_CODES.EMAIL_UNVERIFIED);
-      return null;
-    }
+    setAuthServiceError('');
     if (!preserveSession) {
       setUser(null);
       setIsAuthenticated(false);
     }
     try {
-      const session = await sessionBootstrapRef.current.run(nextUser, { forceRefresh });
+      const session = await sessionBootstrapRef.current.run({
+        getIdToken: force => gameToken(nextUser, force),
+      }, { forceRefresh });
       if (!isCurrent()) return null;
+      if (session?.user?.id !== nextUser.uid) throw feedbackError(AUTH_FEEDBACK_CODES.BACKEND_MISMATCH);
       authenticatedUidRef.current = nextUser.uid;
       sessionRetryUidRef.current = '';
       setUser(session.user);
@@ -257,7 +240,19 @@ export function AuthProvider({ children }) {
       return session.user;
     } catch (error) {
       if (!isCurrent()) return null;
-      const code = error?.feedbackCode || AUTH_FEEDBACK_CODES.NETWORK;
+      const code = error?.feedbackCode || (error?.code ? feedbackCodeFor(error) : AUTH_FEEDBACK_CODES.NETWORK);
+      if (code === AUTH_FEEDBACK_CODES.PROVIDER_NOT_ALLOWED) {
+        // Retire even a verified password session linked to a supported provider.
+        // Clear local auth only. Never delete a Firebase user or a D1 profile.
+        authenticatedUidRef.current = '';
+        sessionRetryUidRef.current = '';
+        setUser(null);
+        setFirebaseUser(null);
+        setIsAuthenticated(false);
+        setAuthServiceError(code);
+        try { await signOut(authInstanceRef.current); } catch { /* stay on the sign-in screen */ }
+        return null;
+      }
       const recoverable = isRecoverableAuthFailure(code, error);
       const keepCurrentSession = preserveSession && recoverable;
       sessionRetryUidRef.current = recoverable ? nextUser.uid : '';
@@ -285,13 +280,13 @@ export function AuthProvider({ children }) {
     }
 
     let unsubscribe = () => {};
-    let authReturn = consumeCapturedAuthReturn();
+    const authReturn = consumeCapturedAuthReturn();
     const redirectAction = consumeRedirectAction();
     let authInstance = null;
     const retryAuth = () => {
       if (cancelled || !mountedRef.current) return;
       const current = authInstance?.currentUser;
-      if (!current?.emailVerified) {
+      if (!current) {
         if (!authBackendReadyRef.current) void ensureAuthBackend().catch(() => {});
         return;
       }
@@ -315,29 +310,29 @@ export function AuthProvider({ children }) {
       if (!auth || cancelled || !mountedRef.current) return;
       authInstance = auth;
       authInstanceRef.current = auth;
-      setAuthTokenProvider(force => auth.currentUser?.getIdToken(Boolean(force)) || '');
+      setAuthTokenProvider(async force => {
+        const owner = auth.currentUser;
+        if (!owner || owner.uid !== authenticatedUidRef.current) return '';
+        const token = await gameToken(owner, force);
+        return auth.currentUser === owner && owner.uid === authenticatedUidRef.current ? token : '';
+      });
       try {
         const redirectResult = await getRedirectResult(auth);
-        if (!cancelled && mountedRef.current && redirectResult && redirectAction === 'github-link') {
-          setAuthNotice({ kind: 'success', code: AUTH_NOTICE_CODES.GITHUB_LINKED });
-        } else if (!cancelled && mountedRef.current && redirectResult && redirectAction === 'reauthenticate') {
+        if (cancelled || !mountedRef.current) return;
+        if (redirectAction && !redirectResult) {
+          setAuthServiceError(AUTH_FEEDBACK_CODES.REDIRECT_INCOMPLETE);
+        } else if (redirectResult && redirectAction.endsWith('-link')) {
+          setAuthNotice({ kind: 'success', code: AUTH_NOTICE_CODES.PROVIDER_LINKED });
+        } else if (redirectResult && redirectAction.endsWith('reauthenticate')) {
           setAuthNotice({ kind: 'success', code: AUTH_NOTICE_CODES.REAUTHENTICATED });
         }
       } catch (error) {
-        if (!cancelled && mountedRef.current) {
-          const rawCode = feedbackCodeFor(error);
-          const code = redirectAction.startsWith('google-') && rawCode === AUTH_FEEDBACK_CODES.GITHUB_CANCELLED
-            ? AUTH_FEEDBACK_CODES.GOOGLE_CANCELLED
-            : rawCode;
-          setAuthServiceError(code);
-          setAuthNotice({ kind: 'error', code });
-        }
+        if (cancelled || !mountedRef.current) return;
+        const code = feedbackCodeFor(error, redirectAction);
+        if (auth.currentUser) setAuthNotice({ kind: 'error', code });
+        else setAuthServiceError(code);
       }
-      if (cancelled || !mountedRef.current) return;
-      if (authReturn.feedback) {
-        setAuthServiceError(authReturn.feedback);
-        setAuthNotice({ kind: 'error', code: authReturn.feedback });
-      }
+      if (authReturn.feedback) setAuthServiceError(authReturn.feedback);
       unsubscribe = onIdTokenChanged(auth, async nextUser => {
         if (cancelled || !mountedRef.current) return;
         const observation = ++observationRef.current;
@@ -351,25 +346,9 @@ export function AuthProvider({ children }) {
           && observation === observationRef.current
           && (auth.currentUser?.uid || '') === (nextUser?.uid || '');
         const shouldBlock = !authCheckedRef.current
-          || Boolean(nextUser?.emailVerified && authenticatedUidRef.current !== nextUser.uid);
+          || Boolean(nextUser && authenticatedUidRef.current !== nextUser.uid);
         if (shouldBlock) setIsLoadingAuth(true);
-        if (!authReturn.feedback && authReturn.action === 'verified' && nextUser && !nextUser.emailVerified) {
-          try {
-            await reload(nextUser);
-            if (!isCurrent()) return;
-            if (nextUser.emailVerified) await nextUser.getIdToken(true);
-          } catch {
-            // The verification panel remains available as a safe manual retry.
-          }
-          if (!isCurrent()) return;
-          if (!nextUser.emailVerified) {
-            setAuthNotice({ kind: 'error', code: AUTH_NOTICE_CODES.VERIFICATION_INCOMPLETE });
-          }
-        } else if (!authReturn.feedback && authReturn.action === 'password-reset') {
-          setAuthNotice({ kind: 'success', code: AUTH_NOTICE_CODES.PASSWORD_RESET_COMPLETE });
-        }
-        authReturn = { action: '', feedback: '' };
-        if (!nextUser?.emailVerified) {
+        if (!nextUser) {
           await applyFirebaseUser(nextUser);
         } else {
           try {
@@ -380,7 +359,6 @@ export function AuthProvider({ children }) {
             if (isCurrent()) {
               const code = feedbackCodeFor(error);
               setFirebaseUser(nextUser);
-              setVerificationEmail(nextUser.email || '');
               setAuthServiceError(code);
               sessionRetryUidRef.current = nextUser.uid;
               if (authenticatedUidRef.current !== nextUser.uid) {
@@ -426,11 +404,6 @@ export function AuthProvider({ children }) {
     return requireConfigured(await firebaseAuthReady());
   }, []);
 
-  const auth = useCallback(async () => {
-    await ensureAuthBackend();
-    return configuredAuth();
-  }, [configuredAuth, ensureAuthBackend]);
-
   const retryAuthBackend = useCallback(async () => {
     authBackendReadyRef.current = false;
     setAuthBackendReady(false);
@@ -441,262 +414,63 @@ export function AuthProvider({ children }) {
     await ensureAuthBackend();
     const instance = await configuredAuth();
     const current = instance.currentUser;
-    if (current?.emailVerified) {
+    if (current) {
       await applyFirebaseUser(current, { forceRefresh: true, throwOnFailure: true });
     }
     return true;
   }, [applyFirebaseUser, configuredAuth, ensureAuthBackend]);
 
-  const ensureRecentLogin = useCallback(async (current, password = '') => {
+  const login = useCallback(async id => {
+    const action = id === 'google.com' ? AUTH_THROTTLE_ACTIONS.GOOGLE_LOGIN : AUTH_THROTTLE_ACTIONS.GITHUB_LOGIN;
+    requireThrottle(action);
+    const instance = requireConfigured(authInstanceRef.current);
+    if (!authBackendReadyRef.current) throw feedbackError(AUTH_FEEDBACK_CODES.BACKEND_NOT_READY);
+    setAuthServiceError('');
+    setAuthNotice(null);
     try {
-      const token = await getIdTokenResult(current);
-      if (isRecentAuthTime(token.authTime)) return true;
-      const providers = providerIds(current);
-      if (password && providers.includes('password') && current.email) {
-        await reauthenticateWithCredential(current, EmailAuthProvider.credential(current.email, String(password)));
-        return true;
-      }
-      if (providers.includes('github.com') || hasGoogleProvider(current)) {
-        const provider = providers.includes('github.com') ? githubProvider() : googleProvider();
-        try {
-          await reauthenticateWithPopup(current, provider);
-          return true;
-        } catch (error) {
-          if (feedbackCodeFor(error) !== AUTH_FEEDBACK_CODES.POPUP_BLOCKED) throw error;
-          rememberRedirectAction('reauthenticate');
-          await reauthenticateWithRedirect(current, provider);
-          return false;
-        }
-      }
-      throw feedbackError(AUTH_FEEDBACK_CODES.RECENT_LOGIN_REQUIRED);
+      // Open directly from the click. The token observer alone owns bootstrap,
+      // including after redirects and when Firebase changes users in another tab.
+      const result = await authorize(id, 'login', instance, signInWithPopup, signInWithRedirect);
+      if (result) clearAuthThrottle(action);
+      return result?.user || null;
     } catch (error) {
-      if (error?.feedbackCode) throw error;
-      throw feedbackError(feedbackCodeFor(error), error);
+      if (error?.feedbackCode === AUTH_FEEDBACK_CODES.RATE_LIMITED) recordAuthRateLimit(action);
+      throw error;
     }
   }, []);
 
-  const signInWithEmail = useCallback(async (email, password) => {
-    const throttleAction = AUTH_THROTTLE_ACTIONS.EMAIL_LOGIN;
-    requireThrottle(throttleAction);
-    try {
-      const instance = await configuredAuth();
-      const credential = await signInWithEmailAndPassword(instance, normalizeEmail(email), String(password || ''));
-      if (!credential.user.emailVerified) {
-        setVerificationEmail(credential.user.email || normalizeEmail(email));
-        throw feedbackError(AUTH_FEEDBACK_CODES.EMAIL_UNVERIFIED);
-      }
-      await applyFirebaseUser(credential.user, { forceRefresh: true, throwOnFailure: true });
-      clearAuthThrottle(throttleAction);
-      return credential.user;
-    } catch (error) {
-      if (error?.feedbackCode) throw error;
-      const code = feedbackCodeFor(error);
-      if (code === AUTH_FEEDBACK_CODES.RATE_LIMITED) recordAuthRateLimit(throttleAction);
-      throw feedbackError(code, error);
-    }
-  }, [applyFirebaseUser, configuredAuth]);
-
-  const signUpWithEmail = useCallback(async (email, password) => {
-    const validation = validatePassword(password);
-    if (!validation.valid) throw feedbackError(AUTH_FEEDBACK_CODES.WEAK_PASSWORD);
-    const registerAction = AUTH_THROTTLE_ACTIONS.REGISTER;
-    const verifyAction = AUTH_THROTTLE_ACTIONS.VERIFY_EMAIL;
-    requireThrottle(registerAction);
-    let userCreated = false;
-    try {
-      const instance = await configuredAuth();
-      const credential = await createUserWithEmailAndPassword(instance, normalizeEmail(email), String(password));
-      userCreated = true;
-      setFirebaseUser(credential.user);
-      setVerificationEmail(credential.user.email || normalizeEmail(email));
-      setAuthServiceError(AUTH_FEEDBACK_CODES.EMAIL_UNVERIFIED);
-      prepareAuthEmail(instance);
-      await sendEmailVerification(credential.user, { url: actionUrl('verified'), handleCodeInApp: false });
-      clearAuthThrottle(registerAction);
-      recordAuthSuccess(verifyAction);
-      return credential.user;
-    } catch (error) {
-      if (error?.feedbackCode) throw error;
-      const code = feedbackCodeFor(error);
-      if (code === AUTH_FEEDBACK_CODES.RATE_LIMITED) recordAuthRateLimit(userCreated ? verifyAction : registerAction);
-      throw feedbackError(code, error);
-    }
-  }, [configuredAuth]);
-
-  const sendVerificationAgain = useCallback(async () => {
-    const throttleAction = AUTH_THROTTLE_ACTIONS.VERIFY_EMAIL;
-    requireThrottle(throttleAction);
-    const instance = await configuredAuth();
+  const updateProvider = useCallback(async (id, link) => {
+    if (!isGameProvider(id)) throw feedbackError(AUTH_FEEDBACK_CODES.PROVIDER_NOT_ALLOWED);
+    const instance = requireConfigured(authInstanceRef.current);
     const current = instance.currentUser;
-    if (!current) throw feedbackError(AUTH_FEEDBACK_CODES.INVALID_CREDENTIAL);
+    if (!current || current.uid !== authenticatedUidRef.current) throw feedbackError(AUTH_FEEDBACK_CODES.INVALID_CREDENTIAL);
+    const linked = providerIds(current);
+    if (linked.includes(id) === link) return current;
+    if (!link && linked.length <= 1) throw feedbackError(AUTH_FEEDBACK_CODES.LAST_PROVIDER);
     try {
-      prepareAuthEmail(instance);
-      await sendEmailVerification(current, { url: actionUrl('verified'), handleCodeInApp: false });
-      recordAuthSuccess(throttleAction);
-      return true;
-    } catch (error) {
-      const code = feedbackCodeFor(error);
-      if (code === AUTH_FEEDBACK_CODES.RATE_LIMITED) recordAuthRateLimit(throttleAction);
-      throw feedbackError(code, error);
-    }
-  }, [configuredAuth]);
-
-  const refreshEmailVerification = useCallback(async () => {
-    const instance = await configuredAuth();
-    const current = instance.currentUser;
-    if (!current) return false;
-    await reload(current);
-    if (!current.emailVerified) throw feedbackError(AUTH_FEEDBACK_CODES.EMAIL_UNVERIFIED);
-    await applyFirebaseUser(current, { forceRefresh: true, throwOnFailure: true });
-    return true;
-  }, [applyFirebaseUser, configuredAuth]);
-
-  const sendPasswordReset = useCallback(async email => {
-    const throttleAction = AUTH_THROTTLE_ACTIONS.RESET_PASSWORD;
-    requireThrottle(throttleAction);
-    try {
-      const instance = await configuredAuth();
-      prepareAuthEmail(instance);
-      await sendPasswordResetEmail(instance, normalizeEmail(email), { url: actionUrl('password-reset'), handleCodeInApp: false });
-    } catch (error) {
-      const code = feedbackCodeFor(error);
-      if (code === AUTH_FEEDBACK_CODES.INVALID_EMAIL) throw feedbackError(code, error);
-      if (code === AUTH_FEEDBACK_CODES.RATE_LIMITED) {
-        recordAuthRateLimit(throttleAction);
-        throw feedbackError(code, error);
+      const token = await current.getIdTokenResult();
+      if (current !== instance.currentUser || !isGameProvider(token.signInProvider)) {
+        throw feedbackError(AUTH_FEEDBACK_CODES.INVALID_CREDENTIAL);
       }
-      if (code !== AUTH_FEEDBACK_CODES.INVALID_CREDENTIAL) throw feedbackError(code, error);
-      // Account enumeration protection: unknown and known accounts receive the same UI response.
-    }
-    recordAuthSuccess(throttleAction);
-    return true;
-  }, [configuredAuth]);
-
-  const loginWithGitHub = useCallback(async () => {
-    const throttleAction = AUTH_THROTTLE_ACTIONS.GITHUB_LOGIN;
-    requireThrottle(throttleAction);
-    const instance = await configuredAuth();
-    const provider = githubProvider();
-    try {
-      const result = await signInWithPopup(instance, provider);
-      await applyFirebaseUser(result.user, { forceRefresh: true, throwOnFailure: true });
-      clearAuthThrottle(throttleAction);
-      return result.user;
-    } catch (error) {
-      const code = feedbackCodeFor(error);
-      if (code === AUTH_FEEDBACK_CODES.POPUP_BLOCKED) {
-        try {
-          rememberRedirectAction('github-login');
-          await signInWithRedirect(instance, provider);
-          return null;
-        } catch (redirectError) {
-          throw feedbackError(feedbackCodeFor(redirectError), redirectError);
-        }
+      if (!isRecentAuthTime(token.authTime)) {
+        const verified = await authorize(token.signInProvider, 'reauthenticate', current,
+          reauthenticateWithPopup, reauthenticateWithRedirect);
+        if (verified) setAuthNotice({ kind: 'success', code: AUTH_NOTICE_CODES.REAUTHENTICATED });
+        return null;
       }
-      if (code === AUTH_FEEDBACK_CODES.RATE_LIMITED) recordAuthRateLimit(throttleAction);
-      throw feedbackError(code, error);
-    }
-  }, [applyFirebaseUser, configuredAuth]);
-
-  const loginWithGoogle = useCallback(async () => {
-    const throttleAction = AUTH_THROTTLE_ACTIONS.GOOGLE_LOGIN;
-    requireThrottle(throttleAction);
-    const instance = await configuredAuth();
-    const provider = googleProvider();
-    try {
-      const result = await signInWithPopup(instance, provider);
-      await applyFirebaseUser(result.user, { forceRefresh: true, throwOnFailure: true });
-      clearAuthThrottle(throttleAction);
-      return result.user;
-    } catch (error) {
-      const rawCode = feedbackCodeFor(error);
-      const code = rawCode === AUTH_FEEDBACK_CODES.GITHUB_CANCELLED
-        ? AUTH_FEEDBACK_CODES.GOOGLE_CANCELLED
-        : rawCode;
-      if (code === AUTH_FEEDBACK_CODES.POPUP_BLOCKED) {
-        try {
-          rememberRedirectAction('google-login');
-          await signInWithRedirect(instance, provider);
-          return null;
-        } catch (redirectError) {
-          const redirectCode = feedbackCodeFor(redirectError);
-          throw feedbackError(
-            redirectCode === AUTH_FEEDBACK_CODES.GITHUB_CANCELLED ? AUTH_FEEDBACK_CODES.GOOGLE_CANCELLED : redirectCode,
-            redirectError,
-          );
-        }
+      if (link) {
+        const result = await authorize(id, 'link', current, linkWithPopup, linkWithRedirect);
+        if (!result) return null;
+      } else {
+        await unlink(current, id);
       }
-      if (code === AUTH_FEEDBACK_CODES.RATE_LIMITED) recordAuthRateLimit(throttleAction);
-      throw feedbackError(code, error);
-    }
-  }, [applyFirebaseUser, configuredAuth]);
-
-  const linkGitHub = useCallback(async (currentPassword = '') => {
-    const instance = await auth();
-    if (!instance.currentUser) throw feedbackError(AUTH_FEEDBACK_CODES.INVALID_CREDENTIAL);
-    if (hasGitHubProvider(instance.currentUser)) return instance.currentUser;
-    if (!await ensureRecentLogin(instance.currentUser, currentPassword)) return null;
-    const provider = githubProvider();
-    try {
-      const result = await linkWithPopup(instance.currentUser, provider);
-      await applyFirebaseUser(result.user, { forceRefresh: true, throwOnFailure: true });
-      return result.user;
+      if (current !== instance.currentUser) return null;
+      await applyFirebaseUser(current, { forceRefresh: true, throwOnFailure: true });
+      return current;
     } catch (error) {
-      const code = feedbackCodeFor(error);
-      if (code === AUTH_FEEDBACK_CODES.POPUP_BLOCKED) {
-        try {
-          rememberRedirectAction('github-link');
-          await linkWithRedirect(instance.currentUser, provider);
-          return null;
-        } catch (redirectError) {
-          throw feedbackError(feedbackCodeFor(redirectError), redirectError);
-        }
-      }
-      throw feedbackError(code, error);
+      throw feedbackError(feedbackCodeFor(error, id), error);
     }
-  }, [applyFirebaseUser, auth, ensureRecentLogin]);
-
-  const unlinkGitHub = useCallback(async (currentPassword = '') => {
-    const instance = await auth();
-    const current = instance.currentUser;
-    if (!current) throw feedbackError(AUTH_FEEDBACK_CODES.INVALID_CREDENTIAL);
-    if (providerIds(current).length <= 1) throw feedbackError(AUTH_FEEDBACK_CODES.LAST_PROVIDER);
-    if (!await ensureRecentLogin(current, currentPassword)) return null;
-    const next = await unlink(current, 'github.com');
-    await applyFirebaseUser(next, { forceRefresh: true, throwOnFailure: true });
-    return next;
-  }, [applyFirebaseUser, auth, ensureRecentLogin]);
-
-  const addPassword = useCallback(async password => {
-    const validation = validatePassword(password);
-    if (!validation.valid) throw feedbackError(AUTH_FEEDBACK_CODES.WEAK_PASSWORD);
-    const instance = await auth();
-    const current = instance.currentUser;
-    if (!current?.email) throw feedbackError(AUTH_FEEDBACK_CODES.INVALID_EMAIL);
-    try {
-      if (!await ensureRecentLogin(current)) return null;
-      const credential = EmailAuthProvider.credential(current.email, String(password));
-      const result = await linkWithCredential(current, credential);
-      await applyFirebaseUser(result.user, { forceRefresh: true, throwOnFailure: true });
-      return result.user;
-    } catch (error) {
-      throw feedbackError(feedbackCodeFor(error), error);
-    }
-  }, [applyFirebaseUser, auth, ensureRecentLogin]);
-
-  const changePassword = useCallback(async (password, currentPassword = '') => {
-    const validation = validatePassword(password);
-    if (!validation.valid) throw feedbackError(AUTH_FEEDBACK_CODES.WEAK_PASSWORD);
-    const instance = await auth();
-    if (!instance.currentUser) throw feedbackError(AUTH_FEEDBACK_CODES.INVALID_CREDENTIAL);
-    try {
-      if (!await ensureRecentLogin(instance.currentUser, currentPassword)) return false;
-      await updatePassword(instance.currentUser, String(password));
-      return true;
-    } catch (error) {
-      throw feedbackError(feedbackCodeFor(error), error);
-    }
-  }, [auth, ensureRecentLogin]);
+  }, [applyFirebaseUser]);
 
   const logout = useCallback(async () => {
     const instance = await firebaseAuthReady();
@@ -712,7 +486,6 @@ export function AuthProvider({ children }) {
     authenticatedUidRef.current = '';
     sessionRetryUidRef.current = '';
     if (!mountedRef.current) return;
-    setVerificationEmail('');
     setIsLoadingAuth(false);
     setFirebaseUser(null);
     setUser(null);
@@ -722,24 +495,8 @@ export function AuthProvider({ children }) {
     setAuthNotice(null);
   }, []);
 
-  const checkUserAuth = useCallback(async () => {
-    const instance = await firebaseAuthReady();
-    if (!instance?.currentUser) return null;
-    await reload(instance.currentUser);
-    return applyFirebaseUser(instance.currentUser, { forceRefresh: true });
-  }, [applyFirebaseUser]);
-
-  const getIdToken = useCallback(async (forceRefresh = false) => {
-    const instance = await firebaseAuthReady();
-    return instance?.currentUser?.getIdToken(Boolean(forceRefresh)) || '';
-  }, []);
-
   const clearAuthNotice = useCallback(() => setAuthNotice(null), []);
   const getCooldownRemaining = useCallback(() => ({
-    verification: authThrottleRemaining(AUTH_THROTTLE_ACTIONS.VERIFY_EMAIL),
-    reset: authThrottleRemaining(AUTH_THROTTLE_ACTIONS.RESET_PASSWORD),
-    emailLogin: authThrottleRemaining(AUTH_THROTTLE_ACTIONS.EMAIL_LOGIN),
-    registration: authThrottleRemaining(AUTH_THROTTLE_ACTIONS.REGISTER),
     github: authThrottleRemaining(AUTH_THROTTLE_ACTIONS.GITHUB_LOGIN),
     google: authThrottleRemaining(AUTH_THROTTLE_ACTIONS.GOOGLE_LOGIN),
   }), []);
@@ -755,30 +512,17 @@ export function AuthProvider({ children }) {
     authNotice,
     authBackendReady,
     firebaseConfigured: isFirebaseConfigured,
-    verificationEmail,
-    verificationPending: Boolean(firebaseUser && !firebaseUser.emailVerified),
     providers: providerIds(firebaseUser),
-    signInWithEmail,
-    signUpWithEmail,
-    sendVerificationAgain,
-    refreshEmailVerification,
-    sendPasswordReset,
-    loginWithGitHub,
-    loginWithGoogle,
-    linkGitHub,
-    unlinkGitHub,
-    addPassword,
-    changePassword,
+    loginWithGoogle: () => login('google.com'),
+    loginWithGitHub: () => login('github.com'),
+    updateProvider,
     logout,
     clearAuthNotice,
-    checkUserAuth,
-    getIdToken,
     retryAuthBackend,
     cooldownRemaining: getCooldownRemaining,
   }), [
-    addPassword, authBackendReady, authChecked, authNotice, authServiceError, changePassword, checkUserAuth, clearAuthNotice, firebaseUser, getCooldownRemaining, getIdToken,
-    isAuthenticated, isLoadingAuth, linkGitHub, loginWithGitHub, loginWithGoogle, logout, refreshEmailVerification, retryAuthBackend,
-    sendPasswordReset, sendVerificationAgain, signInWithEmail, signUpWithEmail, unlinkGitHub, user, verificationEmail,
+    authBackendReady, authChecked, authNotice, authServiceError, clearAuthNotice, firebaseUser,
+    getCooldownRemaining, isAuthenticated, isLoadingAuth, login, logout, retryAuthBackend, updateProvider, user,
   ]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

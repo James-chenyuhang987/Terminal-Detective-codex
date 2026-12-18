@@ -13,7 +13,6 @@ import { SKILL_TREES, LEVEL_XP_TABLE, MAX_LEVEL, getLevelFromXP, getXPToNextLeve
 import * as investigationSkills from '../src/game/investigationSkills.js';
 import { ALL_CASES } from '../src/game/caseData.js';
 import { CASE_ENERGY_COST, CASE_GOLD_REWARD, FIRST_CLEAR_DIAMONDS } from '../src/game/playerProfile.js';
-import { AUTH_EMAIL_LANGUAGE_KEY } from '../src/lib/authEmail.js';
 
 const read = path => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
 function load(path, imports, bindings = {}, suffix = '') {
@@ -64,7 +63,7 @@ test('icon-only actions can have a label, while text adapters preserve copy and 
 
 test('localized case archive footer matches the rendered current or changed catalog count', () => {
   for (const lang of ['zh', 'en']) {
-    const language = load('lib/lang.jsx', { react, '@/lib/authEmail': { AUTH_EMAIL_LANGUAGE_KEY } }, {
+    const language = load('lib/lang.jsx', { react }, {
       localStorage: { getItem: () => lang },
     });
     for (const catalog of [ALL_CASES, ALL_CASES.slice(0, 3), []]) {
@@ -89,7 +88,7 @@ test('localized case archive footer matches the rendered current or changed cata
 
 test('landing restores the original flowing gold title without sliced text or losing motion preferences', () => {
   for (const lang of ['zh', 'en']) {
-    const language = load('lib/lang.jsx', { react, '@/lib/authEmail': { AUTH_EMAIL_LANGUAGE_KEY } }, {
+    const language = load('lib/lang.jsx', { react }, {
       localStorage: { getItem: () => lang },
     });
     for (const [reducedMotion, foreground] of [[false, true], [true, true], [false, false]]) {

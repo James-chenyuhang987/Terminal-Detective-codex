@@ -1,4 +1,5 @@
 import { decodeProtectedHeader, importX509, jwtVerify } from 'jose';
+import { GAME_PROVIDERS, isGameProvider } from '../../src/lib/authProviders.js';
 
 const GOOGLE_CERTS_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
 const CLOCK_TOLERANCE_SECONDS = 300;
@@ -139,12 +140,9 @@ async function firebaseKey(
 
 function firebaseProviders(claims) {
   const identities = claims?.firebase?.identities;
-  const values = identities && typeof identities === 'object' ? Object.keys(identities) : [];
-  const provider = claims?.firebase?.sign_in_provider;
-  if (provider && provider !== 'custom') values.push(provider);
-  return [...new Set(values
-    .filter(value => value !== 'email')
-    .filter(value => ['password', 'github.com', 'google.com'].includes(value)))];
+  const linked = Object.keys(identities || {}).filter(key =>
+    isGameProvider(key) && Array.isArray(identities[key]) && identities[key].length > 0);
+  return [...new Set([...linked, claims?.firebase?.sign_in_provider].filter(isGameProvider))];
 }
 
 function validateClaims(payload, projectId, nowSeconds = Math.floor(Date.now() / 1000)) {
@@ -161,8 +159,9 @@ function validateClaims(payload, projectId, nowSeconds = Math.floor(Date.now() /
   if (!Number.isFinite(payload.exp) || payload.exp <= nowSeconds) throw authError('TOKEN_EXPIRED');
   if (payload.exp <= payload.iat) throw authError('INVALID_FIREBASE_TOKEN');
   if (payload.aud !== projectId || payload.iss !== `https://securetoken.google.com/${projectId}`) throw authError('INVALID_FIREBASE_TOKEN');
-  if (payload.email_verified !== true) throw authError('EMAIL_UNVERIFIED', 403);
-  if (!payload.email || typeof payload.email !== 'string') throw authError('EMAIL_REQUIRED', 403);
+  if (!isGameProvider(payload.firebase?.sign_in_provider)) {
+    throw authError('AUTH_PROVIDER_NOT_ALLOWED', 403);
+  }
   return payload;
 }
 
@@ -292,9 +291,11 @@ export async function authConfig(env) {
     primary: 'firebase',
     firebase,
     firebase_project_id: projectId,
-    email_password: firebase,
-    github: firebase,
-    google: firebase,
+    // This is the Worker policy. The release check separately exercises both real IdPs.
+    allowed_providers: firebase ? GAME_PROVIDERS : [],
+    email_password: false,
+    github: firebase && isGameProvider('github.com'),
+    google: firebase && isGameProvider('google.com'),
     ready: firebase && checks.database && checks.schema,
     checks,
   };
@@ -306,7 +307,7 @@ export async function verifyFirebaseToken(token, env, options = {}) {
   if (!token) throw authError('UNAUTHENTICATED');
   let header;
   try { header = decodeProtectedHeader(token); } catch { throw authError('INVALID_FIREBASE_TOKEN'); }
-  if (header.alg !== 'RS256' || !header.kid) throw authError('INVALID_FIREBASE_TOKEN');
+  if (header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid) throw authError('INVALID_FIREBASE_TOKEN');
   try {
     const key = options.keyResolver
       ? await options.keyResolver(header.kid)
@@ -320,32 +321,46 @@ export async function verifyFirebaseToken(token, env, options = {}) {
     });
     return validateClaims(payload, projectId, options.nowSeconds);
   } catch (error) {
-    if (error?.code && ['EMAIL_UNVERIFIED', 'EMAIL_REQUIRED', 'FIREBASE_KEYS_UNAVAILABLE', 'TOKEN_EXPIRED'].includes(error.code)) throw error;
+    if (error?.code && ['AUTH_PROVIDER_NOT_ALLOWED', 'FIREBASE_KEYS_UNAVAILABLE', 'TOKEN_EXPIRED'].includes(error.code)) throw error;
     throw authError(error?.code === 'ERR_JWT_EXPIRED' ? 'TOKEN_EXPIRED' : 'INVALID_FIREBASE_TOKEN');
   }
 }
 
 function userPayload(claims) {
+  const address = typeof claims.email === 'string' ? claims.email.trim().toLowerCase() : '';
+  const email = claims.email_verified === true && address.includes('@') ? address : null;
   return {
     id: claims.sub,
-    email: String(claims.email).trim().toLowerCase(),
-    email_verified: true,
-    full_name: claims.name || String(claims.email).split('@')[0],
+    email,
+    email_verified: Boolean(email),
+    full_name: claims.name || email?.split('@')[0] || 'Detective',
     avatar_url: claims.picture || null,
+    sign_in_provider: claims.firebase.sign_in_provider,
     auth_providers: firebaseProviders(claims),
   };
+}
+
+// The existing D1 column is NOT NULL UNIQUE COLLATE NOCASE. Give accounts
+// without a verified address a private, non-email key. Hex preserves UID case
+// under NOCASE. This key is never exposed or used to look up an owner.
+function storageAddress(user) {
+  if (user.email) return user.email;
+  const bytes = new TextEncoder().encode(user.id);
+  return 'uid:' + Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
 async function upsertFirebaseUser(env, claims) {
   if (!env.DB) throw authError('DATABASE_UNAVAILABLE', 503);
   const user = userPayload(claims);
+  const email = storageAddress(user);
+  const verified = Number(user.email_verified);
   try {
     const existing = await env.DB.prepare(`
       SELECT id, email, email_verified, display_name, avatar_url FROM users WHERE id = ?
     `).bind(user.id).first();
     if (existing) {
-      const unchanged = String(existing.email || '').toLowerCase() === user.email
-        && Number(existing.email_verified) === 1
+      const unchanged = String(existing.email || '').toLowerCase() === email
+        && Number(existing.email_verified) === verified
         && String(existing.display_name || '') === String(user.full_name || '')
         && String(existing.avatar_url || '') === String(user.avatar_url || '');
       // A user row may predate the profile table (for example after an
@@ -355,9 +370,9 @@ async function upsertFirebaseUser(env, claims) {
       const statements = [];
       if (!unchanged) {
         statements.push(env.DB.prepare(`
-          UPDATE users SET email = ?, email_verified = 1, display_name = ?, avatar_url = ?,
+          UPDATE users SET email = ?, email_verified = ?, display_name = ?, avatar_url = ?,
             updated_at = CURRENT_TIMESTAMP WHERE id = ?
-        `).bind(user.email, user.full_name, user.avatar_url, user.id));
+        `).bind(email, verified, user.full_name, user.avatar_url, user.id));
       }
       statements.push(env.DB.prepare(`
         INSERT INTO profiles (user_id, profile_json) VALUES (?, '{}')
@@ -370,21 +385,20 @@ async function upsertFirebaseUser(env, claims) {
     await env.DB.batch([
       env.DB.prepare(`
         INSERT INTO users (id, email, email_verified, display_name, avatar_url)
-        VALUES (?, ?, 1, ?, ?)
+        VALUES (?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
           email = excluded.email,
-          email_verified = 1,
+          email_verified = excluded.email_verified,
           display_name = excluded.display_name,
           avatar_url = excluded.avatar_url,
           updated_at = CURRENT_TIMESTAMP
-      `).bind(user.id, user.email, user.full_name, user.avatar_url),
+      `).bind(user.id, email, verified, user.full_name, user.avatar_url),
       env.DB.prepare(`
         INSERT INTO profiles (user_id, profile_json) VALUES (?, '{}')
         ON CONFLICT(user_id) DO NOTHING
       `).bind(user.id),
     ]);
   } catch (error) {
-    console.error('Firebase user bootstrap failed:', String(error?.message || error));
     if (/unique constraint failed.*users\.email|users\.email.*unique/i.test(String(error?.message || error))) {
       throw authError('FIREBASE_PROFILE_CONFLICT', 409);
     }

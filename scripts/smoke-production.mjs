@@ -1,3 +1,4 @@
+import { hasGameProviderPolicy } from '../src/lib/authProviders.js';
 import { pathToFileURL } from 'node:url';
 
 export const SMOKE_LIMITS = Object.freeze({
@@ -168,6 +169,7 @@ export async function runProductionSmoke(options = {}) {
       if (object && requestStage === 'auth-config') {
         if ((value.primary !== undefined && value.primary !== 'firebase') || value.firebase === false) fail(stage, 'auth_config_mismatch');
         if (value.firebase_project_id !== undefined && value.firebase_project_id !== expectedProjectId) fail(stage, 'firebase_project_mismatch');
+        if (value.allowed_providers !== undefined && !hasGameProviderPolicy(value)) fail(stage, 'auth_provider_mismatch');
       }
       httpCheck(response);
       if (response.mime !== 'application/json' || !object) fail(stage, 'invalid_json');
@@ -175,6 +177,7 @@ export async function runProductionSmoke(options = {}) {
         ? value.ok === true && value.mode === 'firebase_cloudflare' && value.service === 'terminal-detective-cloudflare' && value.checks?.firebase === true
         : value.ready === true && value.primary === 'firebase' && value.firebase === true && value.firebase_project_id === expectedProjectId;
       if (!valid || value.checks?.database !== true || value.checks?.schema !== true) fail(stage, 'readiness_failed');
+      if (requestStage === 'auth-config' && !hasGameProviderPolicy(value)) fail(stage, 'auth_provider_mismatch');
       emit('passed', { httpStatus: response.status });
     };
     const checkRound = async () => {

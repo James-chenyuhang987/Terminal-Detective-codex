@@ -6,7 +6,7 @@ import {
   authThrottleInternals,
   authThrottleRemaining,
   recordAuthRateLimit,
-  recordAuthSuccess,
+  clearAuthThrottle,
 } from '../src/lib/authThrottle.js';
 import {
   authReturnInternals,
@@ -25,32 +25,34 @@ function memoryStorage() {
   };
 }
 
-test('auth throttles persist independent success and escalating rate-limit windows', () => {
+test('OAuth throttles persist independent and escalating rate-limit windows', () => {
   const storage = memoryStorage();
   const now = 1_800_000_000_000;
-  recordAuthSuccess(AUTH_THROTTLE_ACTIONS.VERIFY_EMAIL, storage, now);
-  const verificationRecord = storage.getItem(
-    authThrottleInternals.actionStorageKey(AUTH_THROTTLE_ACTIONS.VERIFY_EMAIL),
+  recordAuthRateLimit(AUTH_THROTTLE_ACTIONS.GITHUB_LOGIN, storage, now);
+  const githubRecord = storage.getItem(
+    authThrottleInternals.actionStorageKey(AUTH_THROTTLE_ACTIONS.GITHUB_LOGIN),
   );
-  assert.equal(authThrottleRemaining(AUTH_THROTTLE_ACTIONS.VERIFY_EMAIL, storage, now), 60);
-  assert.equal(authThrottleRemaining(AUTH_THROTTLE_ACTIONS.RESET_PASSWORD, storage, now), 0);
+  assert.equal(authThrottleRemaining(AUTH_THROTTLE_ACTIONS.GITHUB_LOGIN, storage, now), 120);
+  assert.equal(authThrottleRemaining(AUTH_THROTTLE_ACTIONS.GOOGLE_LOGIN, storage, now), 0);
 
-  assert.equal(recordAuthRateLimit(AUTH_THROTTLE_ACTIONS.RESET_PASSWORD, storage, now), 120);
+  assert.equal(recordAuthRateLimit(AUTH_THROTTLE_ACTIONS.GOOGLE_LOGIN, storage, now), 120);
   assert.equal(
-    storage.getItem(authThrottleInternals.actionStorageKey(AUTH_THROTTLE_ACTIONS.VERIFY_EMAIL)),
-    verificationRecord,
+    storage.getItem(authThrottleInternals.actionStorageKey(AUTH_THROTTLE_ACTIONS.GITHUB_LOGIN)),
+    githubRecord,
   );
-  assert.equal(recordAuthRateLimit(AUTH_THROTTLE_ACTIONS.RESET_PASSWORD, storage, now), 240);
-  assert.equal(recordAuthRateLimit(AUTH_THROTTLE_ACTIONS.RESET_PASSWORD, storage, now), 480);
-  assert.equal(recordAuthRateLimit(AUTH_THROTTLE_ACTIONS.RESET_PASSWORD, storage, now), 900);
-  assert.equal(recordAuthRateLimit(AUTH_THROTTLE_ACTIONS.RESET_PASSWORD, storage, now), 900);
+  assert.equal(recordAuthRateLimit(AUTH_THROTTLE_ACTIONS.GOOGLE_LOGIN, storage, now), 240);
+  assert.equal(recordAuthRateLimit(AUTH_THROTTLE_ACTIONS.GOOGLE_LOGIN, storage, now), 480);
+  assert.equal(recordAuthRateLimit(AUTH_THROTTLE_ACTIONS.GOOGLE_LOGIN, storage, now), 900);
+  assert.equal(recordAuthRateLimit(AUTH_THROTTLE_ACTIONS.GOOGLE_LOGIN, storage, now), 900);
 });
 
 test('Google and GitHub OAuth cooldowns remain independent', () => {
   const storage = memoryStorage();
   const now = 1_800_000_000_000;
-  recordAuthSuccess(AUTH_THROTTLE_ACTIONS.GOOGLE_LOGIN, storage, now);
-  assert.equal(authThrottleRemaining(AUTH_THROTTLE_ACTIONS.GOOGLE_LOGIN, storage, now), 60);
+  recordAuthRateLimit(AUTH_THROTTLE_ACTIONS.GOOGLE_LOGIN, storage, now);
+  recordAuthRateLimit(AUTH_THROTTLE_ACTIONS.GITHUB_LOGIN, storage, now);
+  clearAuthThrottle(AUTH_THROTTLE_ACTIONS.GITHUB_LOGIN, storage);
+  assert.equal(authThrottleRemaining(AUTH_THROTTLE_ACTIONS.GOOGLE_LOGIN, storage, now), 120);
   assert.equal(authThrottleRemaining(AUTH_THROTTLE_ACTIONS.GITHUB_LOGIN, storage, now), 0);
 });
 

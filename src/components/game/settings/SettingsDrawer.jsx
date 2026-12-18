@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLang } from '@/lib/lang.jsx';
 import { useAuth } from '@/lib/AuthContext';
-import { validatePassword } from '@/lib/authErrors';
+import { GAME_PROVIDERS } from '@/lib/authProviders';
 import { useSettings, panelSkin, playSfx, APP_VERSION, SAVE_KEYS } from '@/lib/settings.jsx';
 import { useProfile } from '@/lib/ProfileContext.jsx';
 import { sanitizeProfileWrite } from '@/game/playerProfile';
@@ -34,13 +34,12 @@ const TX = {
     clearL: '清除本地偏好', clearDesc: '仅清除设置、现场缓存与新手引导，不影响云端进度', clearBtn: '清除',
     cloudReset: '云端进度保护', cloudResetDesc: '资源与案件由服务器核算，客户端不能导入或重置云端进度',
     version: '版本信息',
-    account: '账户 · ACCOUNT', email: '已验证邮箱', providers: '登录方式', passwordProvider: '邮箱密码', githubProvider: 'GitHub', googleProvider: 'Google', linked: '已绑定', notLinked: '未绑定',
-    linkGithub: '绑定 GitHub', unlinkGithub: '解绑 GitHub', passwordSetup: '设置邮箱密码', passwordChange: '修改密码', passwordPlaceholder: '8–64 位，包含字母和数字', passwordSave: '保存密码',
-    currentPassword: '当前密码', currentPasswordPlaceholder: '近期已登录可留空；否则用于重新验证身份',
-    passwordRuleLength: '8–64 位', passwordRuleLetter: '含字母', passwordRuleNumber: '含数字',
+    account: '账户 · ACCOUNT', identity: '当前账号', providers: '登录方式', linked: '已绑定', notLinked: '未绑定',
+    link: '绑定', unlink: '解绑', current: '本次登录', unlinkConfirm: '确定要解绑这个登录方式吗？之后请使用另一个已绑定的账号登录。',
     sync: '云端同步', syncOk: 'Firebase 身份已连接 Cloudflare D1', syncWorking: '正在同步', syncPending: '项改动等待同步', syncReadonly: '另一设备已接管，当前为只读', syncStorage: '本地存储不可用，修改已暂停', syncRecovery: '档案需要恢复，修改已暂停', syncError: '云端同步失败', logout: '退出登录', logoutDesc: '结束当前 Firebase 会话并返回登录页', logoutBtn: '退出',
-    authOk: '账户登录方式已更新', authFailed: '账户操作未完成，请稍后重试', authWeak: '密码需为 8–64 位并包含字母和数字', authRecent: '请输入当前密码重新验证身份；GitHub 账号将弹窗确认', authLast: '至少需要保留一种登录方式', authConflict: '这个 GitHub 已绑定其他账号',
-    authRate: '操作过于频繁，请稍后再试', authCredential: '当前密码不正确或登录凭据已失效', authProfileConflict: '该邮箱已关联其他身份档案', authNetwork: '认证服务暂时不可用，请重试',
+    authOk: '登录方式已更新', authFailed: '账户操作未完成，请稍后重试', authRecent: '请重新登录确认身份', authLast: '至少需要保留一种登录方式', authConflict: '这个账号已绑定其他档案',
+    authRate: '操作过于频繁，请稍后再试', authCredential: '请使用当前账号重新授权', authProfileConflict: '这个账号已关联其他身份档案', authNetwork: '认证服务暂时不可用，请重试',
+    authCancelled: '已取消授权', authPopup: '请允许登录弹窗后重试',
     confirmClear: '确认清除本机偏好和现场缓存？云端档案不会变化。',
     confirmReset: '确认将设置恢复为默认值？',
     okClear: '本地存档已清除', okReset: '设置已恢复默认', okExport: '配置已导出',
@@ -70,13 +69,12 @@ const TX = {
     clearL: 'Clear Local Preferences', clearDesc: 'Clear settings, run cache and onboarding only; cloud progress is preserved', clearBtn: 'CLEAR',
     cloudReset: 'Cloud Progress Protection', cloudResetDesc: 'Resources and cases are calculated by the server. Clients cannot import or reset cloud progress.',
     version: 'Version',
-    account: 'ACCOUNT', email: 'Verified email', providers: 'Sign-in methods', passwordProvider: 'Email password', githubProvider: 'GitHub', googleProvider: 'Google', linked: 'Linked', notLinked: 'Not linked',
-    linkGithub: 'LINK GITHUB', unlinkGithub: 'UNLINK GITHUB', passwordSetup: 'Add email password', passwordChange: 'Change password', passwordPlaceholder: '8–64 chars with a letter and number', passwordSave: 'SAVE PASSWORD',
-    currentPassword: 'Current password', currentPasswordPlaceholder: 'Leave blank after a recent sign-in; otherwise used to verify your identity',
-    passwordRuleLength: '8–64 chars', passwordRuleLetter: 'Has a letter', passwordRuleNumber: 'Has a number',
+    account: 'ACCOUNT', identity: 'Current account', providers: 'Sign-in methods', linked: 'Linked', notLinked: 'Not linked',
+    link: 'Link', unlink: 'Unlink', current: 'Signed in', unlinkConfirm: 'Unlink this provider? You will need to use your other provider next time.',
     sync: 'Cloud sync', syncOk: 'Firebase identity connected to Cloudflare D1', syncWorking: 'Syncing', syncPending: 'changes waiting to sync', syncReadonly: 'Another device took over; this device is read-only', syncStorage: 'Local storage is unavailable; changes are paused', syncRecovery: 'Profile recovery is required; changes are paused', syncError: 'Cloud sync failed', logout: 'Sign out', logoutDesc: 'End the Firebase session and return to sign in', logoutBtn: 'SIGN OUT',
-    authOk: 'Sign-in methods updated', authFailed: 'Account operation did not complete. Please retry.', authWeak: 'Password needs 8–64 characters, a letter and a number.', authRecent: 'Enter your current password to verify your identity; GitHub accounts use a popup.', authLast: 'At least one sign-in method must remain.', authConflict: 'This GitHub account is already linked elsewhere.',
-    authRate: 'Too many attempts. Wait and try again.', authCredential: 'The current password is incorrect or the credential expired.', authProfileConflict: 'This email is linked to another identity profile.', authNetwork: 'Authentication is temporarily unavailable. Try again.',
+    authOk: 'Sign-in methods updated', authFailed: 'Account operation did not complete. Please retry.', authRecent: 'Sign in again to confirm your identity.', authLast: 'Keep at least one sign-in method.', authConflict: 'This account is already linked to another profile.',
+    authRate: 'Too many attempts. Wait and try again.', authCredential: 'Confirm your identity with the current account.', authProfileConflict: 'Another profile uses this account.', authNetwork: 'Authentication is temporarily unavailable. Try again.',
+    authCancelled: 'Authorization cancelled.', authPopup: 'Allow sign-in popups and try again.',
     confirmClear: 'Clear local preferences and run cache? Cloud progress is preserved.',
     confirmReset: 'Restore settings to defaults?',
     okClear: 'Local saves cleared', okReset: 'Settings restored', okExport: 'Config exported',
@@ -90,7 +88,7 @@ const TX = {
 
 export default function SettingsDrawer({ onClose }) {
   const { lang, setLang } = useLang();
-  const { user, providers, linkGitHub, unlinkGitHub, addPassword, changePassword, logout } = useAuth();
+  const { user, providers, updateProvider, logout } = useAuth();
   const { settings, setSetting, resetSettings } = useSettings();
   const { profile, account, pendingCount, syncStatus } = useProfile();
   const skin = {
@@ -104,14 +102,11 @@ export default function SettingsDrawer({ onClose }) {
   const tx = TX[lang] || TX.zh;
   const [toast, setToast] = useState(null);
   const [confirm, setConfirm] = useState(null); // { text, run }
-  const [accountPassword, setAccountPassword] = useState('');
-  const [currentPassword, setCurrentPassword] = useState('');
   const [saving, setSaving] = useState(false);
   const fileRef = useRef(null);
   const closeRef = useRef(null);
   const previousFocusRef = useRef(null);
   const toastTimerRef = useRef(null);
-  const accountPasswordState = validatePassword(accountPassword);
   const syncLabel = {
     online: tx.syncOk,
     syncing: tx.syncWorking,
@@ -179,12 +174,12 @@ export default function SettingsDrawer({ onClose }) {
     try {
       const result = await action();
       if (result === null || result === false) return;
-      setAccountPassword('');
-      setCurrentPassword('');
       notify(tx.authOk, 'success');
     } catch (error) {
       const messages = {
-        weak_password: tx.authWeak,
+        google_cancelled: tx.authCancelled,
+        github_cancelled: tx.authCancelled,
+        popup_blocked: tx.authPopup,
         recent_login_required: tx.authRecent,
         last_provider: tx.authLast,
         account_exists: tx.authConflict,
@@ -348,42 +343,35 @@ export default function SettingsDrawer({ onClose }) {
           <SectionTitle skin={skin}>{tx.account}</SectionTitle>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ padding: '10px 12px', borderRadius: 9, border: `1px solid ${skin.border}`, background: skin.panel }}>
-              <div style={{ fontSize: '0.7rem', color: skin.text, fontWeight: 700 }}>{tx.email}</div>
-              <div style={{ fontSize: '0.55rem', color: skin.subText, marginTop: 4 }}>{account?.email || user?.email || '—'}</div>
+              <div style={{ fontSize: '0.7rem', color: skin.text, fontWeight: 700 }}>{tx.identity}</div>
+              <div style={{ fontSize: '0.55rem', color: skin.subText, marginTop: 4 }}>{user?.email || user?.full_name || account?.full_name || '—'}</div>
             </div>
             <div style={{ padding: '10px 12px', borderRadius: 9, border: `1px solid ${skin.border}`, background: skin.panel }}>
               <div style={{ fontSize: '0.7rem', color: skin.text, fontWeight: 700 }}>{tx.providers}</div>
               <div style={{ display: 'grid', gap: 8, marginTop: 9 }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                  <span style={{ color: skin.subText, fontSize: '.56rem' }}><Icon name="mail" size={14} /> {tx.passwordProvider} · {providers.includes('password') ? tx.linked : tx.notLinked}</span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                  <span style={{ color: skin.subText, fontSize: '.56rem' }}>GH {tx.githubProvider} · {providers.includes('github.com') ? tx.linked : tx.notLinked}</span>
-                  <button type="button" onClick={() => void runAccountAction(() => providers.includes('github.com') ? unlinkGitHub(currentPassword) : linkGitHub(currentPassword))} style={{ padding: '6px 8px', borderRadius: 7, cursor: 'pointer', border: `1px solid ${providers.includes('github.com') ? '#c77c7860' : `${skin.accent}65`}`, background: 'transparent', color: providers.includes('github.com') ? '#dda29a' : skin.accent, fontFamily: 'monospace', fontSize: '.5rem' }}>{providers.includes('github.com') ? tx.unlinkGithub : tx.linkGithub}</button>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                  <span style={{ color: skin.subText, fontSize: '.56rem' }}>G {tx.googleProvider} · {providers.includes('google.com') ? tx.linked : tx.notLinked}</span>
-                  <span style={{ color: skin.subText, fontSize: '.48rem' }}>{providers.includes('google.com') ? tx.linked : tx.notLinked}</span>
-                </div>
+                {GAME_PROVIDERS.map(id => {
+                  const name = id === 'google.com' ? 'Google' : 'GitHub';
+                  const linked = providers.includes(id);
+                  const active = user?.sign_in_provider === id;
+                  const label = (linked ? tx.unlink : tx.link) + ' ' + name;
+                  return (
+                    <div key={id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <span style={{ color: skin.subText, fontSize: '.7rem' }}>
+                        {name} · {active ? tx.current : linked ? tx.linked : tx.notLinked}
+                      </span>
+                      {!active && (!linked || providers.length > 1) && (
+                        <button type="button" disabled={saving}
+                          onClick={() => linked
+                            ? setConfirm({ text: tx.unlinkConfirm, run: () => runAccountAction(() => updateProvider(id, false)) })
+                            : void runAccountAction(() => updateProvider(id, true))}
+                          style={{ padding: '8px 10px', borderRadius: 7, cursor: 'pointer', border: '1px solid ' + skin.border, background: 'transparent', color: skin.accent, fontSize: '.65rem' }}>
+                          {label}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
-            </div>
-            <div style={{ padding: '10px 12px', borderRadius: 9, border: `1px solid ${skin.border}`, background: skin.panel }}>
-              <div style={{ fontSize: '0.7rem', color: skin.text, fontWeight: 700 }}>{providers.includes('password') ? tx.passwordChange : tx.passwordSetup}</div>
-              {providers.includes('password') && (
-                <>
-                  <div style={{ color: skin.subText, fontSize: '.5rem', marginTop: 8 }}>{tx.currentPassword}</div>
-                  <input className="td-ui-input" aria-label={tx.currentPassword} type="password" autoComplete="current-password" value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} placeholder={tx.currentPasswordPlaceholder} style={{ width: '100%', marginTop: 5, padding: 8, borderRadius: 7, border: `1px solid ${skin.border}`, background: 'rgba(0,0,0,.25)', color: skin.text, fontFamily: 'monospace', fontSize: '.55rem' }} />
-                </>
-              )}
-              <input className="td-ui-input" aria-label={providers.includes('password') ? tx.passwordChange : tx.passwordSetup} type="password" autoComplete="new-password" minLength={8} maxLength={64} value={accountPassword} onChange={event => setAccountPassword(event.target.value)} placeholder={tx.passwordPlaceholder} style={{ width: '100%', marginTop: 8, padding: 8, borderRadius: 7, border: `1px solid ${skin.border}`, background: 'rgba(0,0,0,.25)', color: skin.text, fontFamily: 'monospace', fontSize: '.55rem' }} />
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 7 }}>
-                {[
-                  [accountPasswordState.length, tx.passwordRuleLength],
-                  [accountPasswordState.letter, tx.passwordRuleLetter],
-                  [accountPasswordState.number, tx.passwordRuleNumber],
-                ].map(([valid, label]) => <span key={label} style={{ color: accountPassword && valid ? '#8aaa91' : skin.subText, fontSize: '.48rem' }}><Icon name={accountPassword && valid ? 'check' : 'clock'} size={11} label={accountPassword && valid ? (lang === 'zh' ? '已满足' : 'Satisfied') : (lang === 'zh' ? '未满足' : 'Not satisfied')} /> {label}</span>)}
-              </div>
-              <button type="button" disabled={!accountPasswordState.valid || saving} onClick={() => void runAccountAction(() => providers.includes('password') ? changePassword(accountPassword, currentPassword) : addPassword(accountPassword))} style={{ width: '100%', marginTop: 7, padding: 8, borderRadius: 7, cursor: accountPasswordState.valid && !saving ? 'pointer' : 'not-allowed', opacity: accountPasswordState.valid && !saving ? 1 : .4, border: `1px solid ${skin.accent}65`, background: `${skin.accent}13`, color: skin.accent, fontFamily: 'monospace', fontSize: '.55rem' }}>{tx.passwordSave}</button>
             </div>
             <div style={{ padding: '10px 12px', borderRadius: 9, border: `1px solid ${skin.border}`, background: skin.panel }}>
               <div style={{ fontSize: '0.7rem', color: skin.text, fontWeight: 700 }}>{tx.sync}</div>

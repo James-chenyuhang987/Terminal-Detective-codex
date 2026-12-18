@@ -7,6 +7,7 @@ import {
   firebaseAuthConfigured,
   verifyFirebaseToken,
 } from '../cloudflare/worker/auth.js';
+import { authorityDB } from './cloudflareAuthorityDB.js';
 import { profileInternals } from '../cloudflare/worker/profile.js';
 
 const PROJECT_ID = 'terminal-detective-test';
@@ -25,7 +26,7 @@ async function signedToken(overrides = {}, signingKey = null) {
     iat: NOW - 30,
     auth_time: NOW - 60,
     exp: NOW + 3600,
-    firebase: { sign_in_provider: 'password', identities: { email: ['detective@example.com'] } },
+    firebase: { sign_in_provider: 'google.com', identities: { 'google.com': ['123'] } },
     ...overrides,
   };
   const token = await new SignJWT(payload)
@@ -81,13 +82,15 @@ test('Firebase token verification enforces signature and required claims', async
     error => error.code === 'INVALID_FIREBASE_TOKEN',
   );
 
-  const unverified = await signedToken({ email_verified: false });
-  await assert.rejects(
-    verifyFirebaseToken(unverified.token, { FIREBASE_PROJECT_ID: PROJECT_ID }, {
-      ...options, keyResolver: async () => unverified.publicKey,
-    }),
-    error => error.code === 'EMAIL_UNVERIFIED' && error.status === 403,
-  );
+  for (const provider of ['password', 'custom', 'anonymous', 'phone', 'facebook.com', '', undefined]) {
+    const denied = await signedToken({
+      firebase: { sign_in_provider: provider, identities: { 'github.com': ['1'], 'google.com': ['2'] } },
+    }, valid.pair);
+    await assert.rejects(
+      verifyFirebaseToken(denied.token, { FIREBASE_PROJECT_ID: PROJECT_ID }, options),
+      error => error.code === 'AUTH_PROVIDER_NOT_ALLOWED' && error.status === 403,
+    );
+  }
 
   const expired = await signedToken({ exp: NOW - 1 });
   await assert.rejects(
@@ -121,7 +124,7 @@ test('Firebase claims reject missing identity fields and future authentication t
   );
   assert.throws(
     () => authInternals.validateClaims({ ...claims, email: null }, PROJECT_ID, NOW),
-    error => error.code === 'EMAIL_REQUIRED' && error.status === 403,
+    error => error.code === 'AUTH_PROVIDER_NOT_ALLOWED' && error.status === 403,
   );
   assert.throws(
     () => authInternals.validateClaims({ ...claims, iat: NOW + 301 }, PROJECT_ID, NOW),
@@ -165,9 +168,56 @@ test('Firebase providers expose only supported sign-in methods', () => {
       sign_in_provider: 'password',
       identities: { email: ['detective@example.com'] },
     },
-  }), ['password']);
+  }), []);
   assert.equal(authInternals.cacheMaxAge('public, max-age=120, must-revalidate'), 120);
   assert.equal(authInternals.cacheMaxAge(''), 3600);
+});
+
+test('OAuth accounts without a verified email keep separate private storage keys and honest session metadata', async () => {
+  const DB = authorityDB();
+  const env = { DB, FIREBASE_PROJECT_ID: PROJECT_ID };
+  const pair = await generateKeyPair('RS256');
+  const options = { currentDate: new Date(NOW * 1000), nowSeconds: NOW, keyResolver: async () => pair.publicKey };
+  const oldProfile = DB.profile();
+  for (const [sub, email, email_verified] of [['CaseA', undefined, undefined], ['casea', 'detective@example.com', false]]) {
+    const { token } = await signedToken({
+      sub, email, email_verified, firebase: { sign_in_provider: 'github.com', identities: { 'github.com': [sub] } },
+    }, pair);
+    const claims = await verifyFirebaseToken(token, env, options);
+    const account = await authInternals.upsertFirebaseUser(env, claims);
+    assert.equal(account.email, null);
+    assert.equal(account.email_verified, false);
+    assert.equal(account.sign_in_provider, 'github.com');
+    assert.doesNotMatch(JSON.stringify(account), /uid:|detective@example/);
+    assert.equal(DB.profile(sub).user_id, sub);
+    const stored = DB.sqlite.prepare('SELECT email, email_verified FROM users WHERE id = ?').get(sub);
+    assert.match(stored.email, /^uid:[a-f0-9]+$/);
+    assert.equal(stored.email_verified, 0);
+  }
+  assert.deepEqual(DB.profile(), oldProfile);
+  const { token } = await signedToken({
+    sub: 'CaseA', email: 'new@example.com',
+    firebase: { sign_in_provider: 'google.com', identities: { 'github.com': ['CaseA'], 'google.com': ['2'] } },
+  }, pair);
+  const before = DB.profile('CaseA');
+  const updated = await authInternals.upsertFirebaseUser(env, await verifyFirebaseToken(token, env, options));
+  assert.equal(updated.email_verified, true);
+  assert.deepEqual(updated.auth_providers, ['github.com', 'google.com']);
+  assert.deepEqual(DB.profile('CaseA'), before);
+  assert.equal(DB.count('users'), 4);
+  assert.equal(DB.sqlite.prepare('SELECT email_verified FROM users WHERE id = ?').get('CaseA').email_verified, 1);
+  DB.sqlite.close();
+});
+
+test('a matching verified address never grants a second UID access to the first profile', async () => {
+  const DB = authorityDB({ gold: 50 });
+  const existing = DB.profile();
+  await assert.rejects(authInternals.upsertFirebaseUser({ DB }, {
+    sub: 'other', email: 'Detective@example.com', email_verified: true, firebase: { sign_in_provider: 'github.com' },
+  }), error => error.status === 409 && error.code === 'FIREBASE_PROFILE_CONFLICT');
+  assert.equal(DB.profile('other'), undefined);
+  assert.deepEqual(DB.profile(), existing);
+  DB.sqlite.close();
 });
 
 test('Google signing key refresh is shared and unknown key refreshes are throttled', async () => {
@@ -305,7 +355,7 @@ test('Firebase user bootstrap is idempotent for concurrent first requests', asyn
     email: 'Detective@Example.com',
     name: 'Detective',
     picture: 'https://example.com/avatar.png',
-    firebase: { identities: { email: ['detective@example.com'] } },
+    email_verified: true, firebase: { sign_in_provider: 'google.com', identities: { 'google.com': ['123'] } },
   };
 
   const [first, second] = await Promise.all([
@@ -353,7 +403,7 @@ test('Firebase user bootstrap repairs a missing profile atomically for existing 
   };
   const claims = {
     sub: 'firebase-user-123', email: 'detective@example.com', name: 'Detective',
-    firebase: { identities: { email: ['detective@example.com'] } },
+    email_verified: true, firebase: { sign_in_provider: 'google.com', identities: { 'google.com': ['123'] } },
   };
 
   const user = await authInternals.upsertFirebaseUser({ DB }, claims);
@@ -369,7 +419,7 @@ test('Firebase user bootstrap distinguishes identity conflicts from database out
   const claims = {
     sub: 'firebase-user-123',
     email: 'detective@example.com',
-    firebase: { identities: { email: ['detective@example.com'] } },
+    email_verified: true, firebase: { sign_in_provider: 'google.com', identities: { 'google.com': ['123'] } },
   };
   const failingDB = message => ({
     prepare(sql) {

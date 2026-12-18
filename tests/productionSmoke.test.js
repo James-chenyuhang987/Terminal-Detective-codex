@@ -10,7 +10,7 @@ const expectedAppId = 'terminal-detective';
 const apiUrl = 'https://worker.example';
 const pagesUrl = 'https://owner.github.io/Terminal-Detective/';
 const statusValue = { ok: true, mode: 'firebase_cloudflare', service: 'terminal-detective-cloudflare', checks: { firebase: true, database: true, schema: true } };
-const authValue = { ready: true, primary: 'firebase', firebase: true, firebase_project_id: expectedProjectId, checks: { database: true, schema: true } };
+const authValue = { allowed_providers: ['google.com', 'github.com'], email_password: false, github: true, google: true, ready: true, primary: 'firebase', firebase: true, firebase_project_id: expectedProjectId, checks: { database: true, schema: true } };
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } });
 const text = (body, mime = 'text/html', status = 200) => new Response(body, { status, headers: { 'content-type': mime } });
 const entry = (target, overrides = {}) => `const runtimeEnv=${JSON.stringify({ VITE_APP_ID: expectedAppId, VITE_FIREBASE_PROJECT_ID: expectedProjectId, VITE_API_SERVER_URL: target === 'pages' ? apiUrl : 'same-origin', ...overrides })};console.log(runtimeEnv);`;
@@ -191,6 +191,10 @@ test('configuration/project mismatches, bad readiness and 403 never retry, inclu
     ['/api/cloudflare/status', { ...statusValue, checks: { ...statusValue.checks, firebase: false } }, 'status_config_mismatch'],
     ['/api/cloudflare/status', { ...statusValue, ok: false }, 'readiness_failed'],
     ['/api/cloudflare/status', { ...statusValue, checks: { ...statusValue.checks, database: false } }, 'readiness_failed'],
+    ['/api/auth/config', { ...authValue, email_password: true }, 'auth_provider_mismatch'],
+    ['/api/auth/config', { ...authValue, google: false }, 'auth_provider_mismatch'],
+    ['/api/auth/config', { ...authValue, allowed_providers: ['github.com', 'github.com'] }, 'auth_provider_mismatch'],
+    ['/api/auth/config', { ...authValue, allowed_providers: ['github.com', 'google.com', 'password'] }, 'auth_provider_mismatch'],
     ['/api/auth/config', { ...authValue, primary: 'legacy' }, 'auth_config_mismatch'],
     ['/api/auth/config', { ...authValue, firebase: false }, 'auth_config_mismatch'],
     ['/api/auth/config', { ...authValue, firebase_project_id: 'wrong-project' }, 'firebase_project_mismatch'],

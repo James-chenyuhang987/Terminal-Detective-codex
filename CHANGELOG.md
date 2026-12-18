@@ -4,7 +4,12 @@
 
 ## 尚未发布
 
-暂无。
+### 2026-12-18
+
+- 认证策略收紧为仅支持 Google 和 GitHub。登录页与设置页移除邮箱注册、密码登录、验证邮件和密码重置入口，Worker 只接受当前 Firebase Token 的 `google.com` 或 `github.com` 登录方式，已绑定但未实际用于本次登录的身份不能建立游戏会话。无公开邮箱的 GitHub 账号按 Firebase UID 建档，不与其他账号合并。
+- 新增 `npm run auth:check`，发布前检查 Firebase 项目、授权域名、Google/GitHub 授权地址、客户端 ID 与 Firebase 官方回调。已通过本地 Cloudflare Worker、Firebase OAuth 配置、1,423 项测试、类型检查、Lint、安全扫描和 Cloudflare dry-run。
+- 修复本机桌面启动器打开游戏后提示「Firebase 尚未配置」的问题。启动地址改为 `http://localhost:5262/`，本地界面连接现有的云端登录和存档服务。缺少本地配置时，启动器会打开线上游戏。
+- 已验证启动器能新建和复用本地服务，退出时会关闭它新建的服务。浏览器中邮箱登录表单可用，GitHub 登录可到达授权页面，云端服务通过就绪检查。
 
 ## 生产发布 · 2026-12-17 · `76e7f25`
 

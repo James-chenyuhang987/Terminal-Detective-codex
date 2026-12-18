@@ -57,12 +57,12 @@
 ```text
 浏览器
   ├─ React 游戏界面与本地表达引擎
-  ├─ Firebase 邮箱密码 / GitHub 登录
+  ├─ Firebase Google / GitHub 登录
   └─ Firebase 短期 ID Token
           │ Authorization: Bearer
 Cloudflare Worker
   ├─ 静态资源与 SPA 路由
-  ├─ Firebase Token 签名与邮箱验证校验
+  ├─ Firebase Token 签名与本次登录方式校验
   ├─ 玩家档案与设备会话 API
   └─ 确定性案件规则
           │
@@ -86,7 +86,7 @@ Cloudflare D1
 | --- | --- |
 | Cloudflare Workers | 托管前端、API、Firebase Token 校验、玩家档案和案件裁定。 |
 | Cloudflare D1 | 以 Firebase UID 保存云端档案、经济与调查进度。 |
-| Firebase Authentication | 统一处理邮箱密码、邮箱验证、密码重置和 GitHub 登录。 |
+| Firebase Authentication | 仅接受 Google 和 GitHub 登录，按 Firebase UID 关联存档。 |
 | Firebase ID Token | 浏览器向 Worker 发送短期 Bearer Token；Firebase SDK 自动刷新。 |
 | 确定性规则引擎 | 处理决策选项、审讯、线索连线和结构化报告评分。 |
 | `jose` | 在 Worker 中导入 Google X.509 公钥并验证 Firebase RS256 ID Token。 |
@@ -110,39 +110,14 @@ Cloudflare D1
 
 ### 认证与会话状态机
 
-1. 邮箱注册要求 8–64 个字符、至少一个字母和一个数字；注册后必须完成 Firebase 邮箱验证，未验证用户不会初始化 D1 档案。
-2. 验证邮件和密码重置使用 Firebase 官方处理页，返回地址是当前应用首页，不使用 Magic Link，也不把认证参数写入游戏 hash 路由。
-3. GitHub 登录和绑定优先使用 popup；浏览器阻止弹窗或不兼容时才切换 Firebase redirect。应用启动时只清除旧 OAuth 遗留的错误 query/hash，不破坏游戏路由。
-4. Firebase 使用“一邮箱一账号”。同邮箱凭据冲突时先使用已有方式登录，再在设置中绑定 GitHub 或密码；禁止解绑最后一种可用凭据。
-5. 绑定、解绑、添加密码和修改密码要求最近 5 分钟内完成过登录；过期时通过当前密码或 GitHub 重新认证。
-6. 邮件、注册、邮箱登录和 GitHub 操作分别记录冷却。成功发送后冷却 60 秒；真实限流按 2、4、8、15 分钟退避并持久化到 `localStorage`。
-7. 登录完成后，前端在一个 10 秒总 deadline 内获取 ID Token 并初始化 Worker 会话。网络、`408/429/502/503/504` 最多额外重试两次；`401` 只强制刷新 Token 并重试一次。
+1. 登录页仅提供 Google 和 GitHub。授权弹窗由玩家点击直接打开。浏览器拦截时尝试 Firebase 跳转，返回后若缺少授权结果，会提示允许弹窗后重试。两种登录的限流计时各自独立。
+2. 旧邮箱会话会回到登录页。玩家应优先使用原来已绑定的 Google 或 GitHub 账号。仅有密码凭据的旧账号可能需要管理员协助恢复。不能只凭邮箱相同就转移进度。
+3. 在设置中可以绑定另一种登录方式。需要重新确认身份时先通过当前平台授权，再重试绑定或解绑。最后一种可用登录方式不能解绑。
+4. 前端确认 Firebase 项目与 Worker 一致。会话初始化有 10 秒超时，网络错误和 `408/429/502/503/504` 最多额外重试两次，`401` 只强制刷新令牌一次。
+5. Worker 校验 RS256 签名、Google 公钥 `kid`、`aud`、`iss`、`exp`、`iat`、`auth_time` 和 UID。令牌中的 `firebase.sign_in_provider` 必须是 `google.com` 或 `github.com`。已绑定的平台列表不能代替本次登录方式。无公开邮箱的 GitHub 用户同样按 UID 建档。未经验证的邮箱不作为身份凭据。
+6. 存档读取、写入和会话恢复均以服务器验证的 UID 为准。前端收到不同 UID 的会话时不会加载游戏。
 
-Worker 不接受客户端提交的 UID。它从 ID Token 读取用户身份，并验证 RS256 签名、Google 公钥 `kid`、`aud`、`iss`、`exp`、`iat`、`auth_time`、非空 UID、邮箱和 `email_verified`。Google 公钥按响应 `Cache-Control` 缓存；并发刷新会合并，未知 `kid` 与下载失败有独立短退避，避免外部故障放大。
-
-认证 Context 的主要接口位于 `src/lib/AuthContext.jsx`：
-
-```js
-{
-  user,
-  isAuthenticated,
-  isLoadingAuth,
-  authChecked,
-  authBackend,
-  signInWithEmail,
-  signUpWithEmail,
-  sendVerificationAgain,
-  refreshEmailVerification,
-  sendPasswordReset,
-  loginWithGitHub,
-  linkGitHub,
-  unlinkGitHub,
-  addPassword,
-  changePassword,
-  logout,
-  getIdToken
-}
-```
+`src/lib/AuthContext.jsx` 提供 `loginWithGoogle`、`loginWithGitHub`、`updateProvider`、`retryAuthBackend` 和 `logout`。登录页与设置使用同一份[登录方式清单](src/lib/authProviders.js)。
 
 ### 服务端权威档案与断线恢复
 
@@ -198,7 +173,7 @@ Worker 不接受客户端提交的 UID。它从 ID Token 读取用户身份，�
    │                                └─ Vite 构建后的 React、CSS、图片和 3D 分块
    │
    ├─ Firebase 注册 / 登录 ─────── Firebase Authentication
-   │                                └─ 邮箱密码、验证邮件、密码重置、GitHub OAuth
+   │                                └─ Google OAuth、GitHub OAuth
    │
    └─ /api/* + Firebase ID Token ─ Cloudflare Worker
                                     ├─ 校验登录身份和输入
@@ -219,7 +194,7 @@ Worker 不接受客户端提交的 UID。它从 ID Token 读取用户身份，�
 ### 后端是怎么部署的
 
 1. Worker 入口是 `cloudflare/worker/index.js`，所有 `/api/*` 请求都会优先进入这里。
-2. `cloudflare/worker/auth.js` 使用 Firebase 公钥验证浏览器提交的 ID Token，确认签名、项目、有效期、UID 和邮箱验证状态。
+2. `cloudflare/worker/auth.js` 使用 Firebase 公钥验证浏览器提交的 ID Token，确认签名、项目、有效期、UID 和本次登录方式。
 3. `cloudflare/worker/profile.js` 处理玩家档案；数据库目标只能来自已验证 Token 的 Firebase UID，客户端不能指定另一个玩家。
 4. `server/detectiveRules/`保留版本1裁定；`server/investigationV2/`保存新版对象、证词、关系、报告支持与操作答案。两者由Wrangler打包进Worker，不进入浏览器的`dist/`。
 5. Worker 通过名为 `DB` 的 binding 访问 Cloudflare D1。D1 保存玩家档案、货币、探员和调查进度。
@@ -237,7 +212,7 @@ Firebase 在这套架构中只负责身份认证，不保存游戏档案；Cloud
 | `cloudflare/migrations/` | D1 表结构变更脚本 | 只有显式执行 migration 才会进入 D1 |
 | Firebase 控制台配置 | 登录方式和 OAuth Provider | Firebase Authentication |
 
-`npm run cloudflare:deploy` 会依次运行完整测试、类型检查、Lint、秘密扫描、`release:check`、Cloudflare 生产构建和 Wrangler dry-run；全部通过后才发布前端 Static Assets 与 Worker。`release:check` 会确认前端四个 Firebase Web 值、Worker Firebase Project ID、D1 database ID、APP ID 与 CORS origins 完整且相互一致。页面中的 `td-build` 默认记录当前 Git 提交；从未提交工作树构建时追加 `-dirty`，Actions 则固定使用发布提交的完整 SHA。部署不会自动执行 D1 migration，也不会自动修改 Firebase 或 GitHub OAuth 设置。
+`npm run cloudflare:deploy` 会依次运行完整测试、类型检查、Lint、秘密扫描、`release:check`、Cloudflare 生产构建、Wrangler dry-run 和 `auth:check`；全部通过后才发布前端 Static Assets 与 Worker。`release:check` 会确认前端四个 Firebase Web 值、Worker Firebase Project ID、D1 database ID、APP ID 与 CORS origins 完整且相互一致。页面中的 `td-build` 默认记录当前 Git 提交；从未提交工作树构建时追加 `-dirty`，Actions 则固定使用发布提交的完整 SHA。部署不会自动执行 D1 migration，也不会自动修改 Firebase 或 GitHub OAuth 设置。
 
 ### 请求与数据流
 
@@ -325,7 +300,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-如果浏览器仍打开项目约定的 `http://127.0.0.1:5177/`，请使用当前分支启动对应端口，避免继续访问旧的 Vite 进程：
+本地登录请用 `http://localhost:5177/`。桌面启动器使用 `http://localhost:5262/`。Firebase 分别授权 `localhost` 与 `127.0.0.1`，地址栏请保留 `localhost`。开发服务可用以下命令启动。
 
 ```bash
 npm run dev:5177
@@ -352,7 +327,7 @@ npm run cloudflare:check
 
 ## 部署到 Cloudflare
 
-当前生产环境由一个 Cloudflare Worker 同源提供页面和 API；Firebase Authentication 负责邮箱密码、邮箱验证、密码重置和 GitHub 身份，Cloudflare D1 保存游戏进度。
+当前生产环境由一个 Cloudflare Worker 同源提供页面和 API；Firebase Authentication 负责 Google 与 GitHub 登录，Cloudflare D1 保存游戏进度。
 
 ### 已配置账号
 
@@ -374,7 +349,7 @@ npx wrangler d1 create terminal-detective-prod
 然后：
 
 1. 将新 D1 的 `database_id` 写入 `wrangler.jsonc`。
-2. 在 Firebase 新建 Web App，开启 Email/Password 和 GitHub Provider，启用“一邮箱一账号”与邮箱枚举保护，并把公开 Web 配置写入生产构建使用的 `.env.production.local` 或等价构建环境中的四个 `VITE_FIREBASE_*` 变量。
+2. 在 Firebase 新建 Web App，仅启用 Google 和 GitHub，关闭 Email/Password、邮箱链接和匿名登录，为 Google 配置应用名和支持邮箱，启用“一邮箱一账号”与邮箱枚举保护，并把公开 Web 配置写入生产构建使用的 `.env.production.local` 或等价构建环境中的四个 `VITE_FIREBASE_*` 变量。
 3. 在只属于本游戏的 GitHub OAuth App 中配置：
 
 ```text
@@ -383,7 +358,7 @@ Callback URL: https://<FIREBASE_PROJECT_ID>.firebaseapp.com/__/auth/handler
 ```
 
 4. 将 GitHub Client ID 与 Client Secret 只填写到 Firebase Authentication 的 GitHub Provider，不写入仓库或 Cloudflare 前端变量。
-5. 在 Firebase Authorized domains 添加 Worker 域名、`localhost` 和 `127.0.0.1`；将验证邮件与重置邮件的继续地址设为 Worker 首页，并按下方“认证邮件投递”清单配置邮件模板。
+5. 在 Firebase Authorized domains 添加 Worker 域名、GitHub Pages 主机名和 `localhost`。不要填写端口或路径。
 6. 将公开的 Firebase Project ID 写入 `wrangler.jsonc` 的 `FIREBASE_PROJECT_ID`，它必须与前端项目一致；运行 `npm run release:check` 确认发布配置。检查与 Vite 生产构建按相同顺序加载 `.env`、`.env.local`、`.env.production`、`.env.production.local`（后者覆盖前者），现有 shell／CI 环境变量优先级最高，空值也会覆盖文件。占位符、多余首尾空格、错误的认证域名或非 Web App ID 会被浏览器与发布检查共同拒绝；自定义认证域名仍需在 Firebase 中单独配置和验证。
 7. 仅对已确认的新空数据库，单独授权后执行完整迁移链。`0002_reset_for_firebase.sql` 是历史清空迁移；绝不能对已有玩家数据库重跑或重置迁移记录。`0003_profile_operations.sql` 创建档案账本，`0004_authoritative_state.sql` 增量创建权威运行和结果存储。`0005_run_library.sql` 将单档唯一索引改为多档索引并补齐旧账号的选中指针，保留原调查与账本。已有生产数据库升级前，先备份并检查已应用迁移，单独审核只执行尚未应用的增量迁移（本版本要求 `0005`）：
 
@@ -397,28 +372,21 @@ npm run cloudflare:d1:remote
 
 如果启用 GitHub Pages 备用前端，还需在仓库 Actions variables 中配置 `VITE_FIREBASE_API_KEY`、`VITE_FIREBASE_AUTH_DOMAIN`、`VITE_FIREBASE_PROJECT_ID`、`VITE_FIREBASE_APP_ID` 和 `VITE_BASE_PATH`，将 Pages 主机名加入 Firebase Authorized Domains，并把 Pages 精确来源加入 Worker 的 `CORS_ALLOWED_ORIGINS`。这些 Firebase Web App 值是公开标识，不得把 GitHub Client Secret 或 Firebase 私钥放入 Actions variables。
 
-### 认证邮件投递
+### 登录配置验证
 
-前端会按玩家当前语言请求中文或英文 Firebase 模板，并在验证等待页和密码重置成功提示中显示垃圾邮件恢复步骤。可选的公开变量 `VITE_FIREBASE_EMAIL_SENDER` 只用于向玩家显示可搜索、可加入允许列表的发件地址；它必须与 Firebase Authentication 邮件模板实际配置一致，不会改变真正的发件人。
+运行 `npm run auth:check` 可以检查 Firebase Web App 的项目编号、允许登录的域名和两条 OAuth 授权地址。它向 Firebase 请求授权地址，并核对 Google 或 GitHub 的主机、客户端 ID 是否存在和回调地址。请求不带玩家邮箱，不创建账号，不访问游戏存档，也不记录授权链接。正式部署前自动执行此检查。
 
-正式开放前在 Firebase Console 的 Authentication 邮件模板中逐项确认：
-
-1. 验证邮箱和重置密码模板都使用可识别的 `Terminal Detective` 发件人名称、明确的中英文标题与简短正文，说明玩家为何收到邮件。
-2. 为中文和英文分别保存模板，检查链接文字、继续地址、支持邮箱和回复地址，避免默认项目名、占位符或测试域名出现在生产邮件中。
-3. 使用 Gmail、Outlook/Hotmail、QQ 邮箱和 163 邮箱的真实收件箱各发送一次验证与重置邮件，记录收件、垃圾箱和延迟结果；找到误判邮件后标记“不是垃圾邮件”。
-4. 不通过反复点击重发来测试投递。重发仍受客户端冷却、Firebase 配额、同 IP 限流和滥用保护约束。
-
-Firebase 默认认证邮件的共享发件基础设施、发送信誉和收件服务商判定不受本仓库代码控制，因此 UI 提示不能保证邮件永远进入主收件箱。如果持续出现高比例垃圾箱投递，应单独设计服务端邮件链路：由受信任后端生成一次性 Firebase action link，再通过已验证自有域名的事务邮件服务发送，并为该域名正确配置 SPF、DKIM 和 DMARC。该方案需要新的邮件服务商、Worker secrets、滥用防护和投递监控，当前实现不会在未经审核时静默引入它。
+`GET /api/auth/config` 返回 Worker 接受的登录方式和数据库就绪状态。它不代表外部账号已完成授权。上线时还要用两个平台分别实际登录、刷新、读取档案、退出并重新登录。两个未绑定的账号可能对应不同的存档。
 
 ## 安全设计
 
 - GitHub Client Secret 只保存在 Firebase Provider 配置中；Firebase 服务账号私钥不进入前端、Cloudflare Worker 或仓库。
-- Worker 验证 Firebase RS256 ID Token 的签名、`kid`、`aud`、`iss`、有效期、UID 与邮箱验证状态，并缓存 Google 公钥。
+- Worker 验证 Firebase RS256 ID Token 的签名、`kid`、`aud`、`iss`、有效期、UID 与本次登录提供商，并缓存 Google 公钥。
 - Token 的 `iat` 与 `auth_time` 必须是合理的正整数时间，`exp` 必须晚于当前时间和 `iat`；时钟偏差容忍上限为 5 分钟。
 - 案件真相、真实事实贴近度和正确报告答案不进入浏览器构建产物。
 - 玩家档案使用字段白名单、嵌套结构限制、档案版本和活跃设备会话校验；读写目标只能来自已验证 Token 的 Firebase UID。
 - 每次档案操作先写入按完整 Firebase UID、operation ID 和 lineage 隔离的指令回执，服务端再验证并计算结果，通过 D1 操作账本和版本 CAS 原子更新；跨标签页分叉会失败关闭，重复请求不会重复结算。
-- GitHub 优先使用 Firebase 弹窗授权，受限浏览器自动降级到 Firebase redirect；游戏页面不再承担 OAuth callback。
+- Google 和 GitHub 均优先使用 Firebase 弹窗授权。回调由 Firebase 托管，浏览器阻止弹窗时尝试跳转。
 - 登录前会核对前后端 Firebase Project ID、D1 binding 和必要表字段；`/api/cloudflare/status` 未就绪时返回 `503`，不会伪报成功。
 - 案件与档案接口均要求有效 Firebase Bearer Token；案件操作由 `playerRun` 验证已付费运行、会话、已发现材料及 revision。无状态 `detectiveRules` 公网接口已退休，无法通过伪造线索或能力查询秘密；版本1私有裁定和结算继续保留。401 只强制刷新并重试一次，未知 API 路由不会代理到旧后端。
 - 项目默认忽略 `.mcp.json`、`.claude/`、`.cursor/`、私钥和本地环境文件；需要引入项目级自动执行配置时必须先人工审核。
@@ -450,7 +418,8 @@ tests/                      规则、档案、界面行为和安全测试
 - [Cloudflare Workers](https://developers.cloudflare.com/workers/)
 - [Cloudflare D1](https://developers.cloudflare.com/d1/)
 - [Cloudflare Wrangler](https://developers.cloudflare.com/workers/wrangler/)
-- [Firebase Authentication](https://firebase.google.com/docs/auth/web/start)
+- [Firebase Google 登录](https://firebase.google.com/docs/auth/web/google-signin) · [Firebase GitHub 登录](https://firebase.google.com/docs/auth/web/github-auth) · [跳转兼容性](https://firebase.google.com/docs/auth/web/redirect-best-practices)
+- [Firebase ID Token 校验](https://firebase.google.com/docs/auth/admin/verify-id-tokens) · [授权地址检查接口](https://docs.cloud.google.com/identity-platform/docs/reference/rest/v1/accounts/createAuthUri)
 - [GitHub OAuth Apps](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app)
 - [Vite](https://vite.dev/)
 
@@ -463,7 +432,7 @@ tests/                      规则、档案、界面行为和安全测试
 ```text
 玩家浏览器
   ├─ 页面、CSS、图片和 3D 资源 ── Cloudflare Static Assets / CDN
-  ├─ 邮箱密码与 GitHub 登录 ───── Firebase Authentication
+  ├─ Google 与 GitHub 登录 ───── Firebase Authentication
   └─ /api/* + Firebase ID Token ─ Cloudflare Worker
                                   ├─ 验证身份和输入
                                   ├─ 执行确定性案件规则
@@ -482,8 +451,8 @@ tests/                      规则、档案、界面行为和安全测试
 
 - `/api/*` 会执行 Worker，并进一步产生 D1 查询；静态资源是否计入请求额度取决于 Cloudflare 当前套餐规则。
 - D1 需要同时关注每日读写行数、单次查询和数据库大小，不能只看 Worker 请求数。
-- Firebase 邮箱验证、密码重置、活跃用户和滥用保护的额度会随方案、地区和官方政策变化。
-- 同一 IP 高频注册、重复发送邮件或异常 OAuth 请求，即使未达到日额度也可能被临时限制。
+- Firebase 登录、活跃用户和滥用保护的额度会随方案、地区和官方政策变化。
+- 同一 IP 高频发起登录或异常 OAuth 请求，即使未达到日额度也可能被临时限制。
 - 额度耗尽或滥用保护通常表现为 Firebase 限流错误、HTTP `429` 或 Cloudflare 平台错误；`404limited` 不是标准错误名称。
 
 因此 README 不硬编码可能过期的免费额度。容量评估和正式运营前检查必须以控制台用量及官方最新页面为准：
@@ -500,10 +469,10 @@ tests/                      规则、档案、界面行为和安全测试
 
 | 场景 | 当前保护 | 仍可能发生的情况 |
 | --- | --- | --- |
-| 邮件进入垃圾箱、繁忙或限流 | 按界面语言请求对应模板；页面显示常用发件地址、垃圾箱/广告分类检查和允许列表步骤；正常发送后冷却 60 秒，真正命中限流后按 2、4、8 分钟逐级退避，最高 15 分钟；验证等待页仍可改用 GitHub | Firebase 默认发送信誉、收件服务商规则、日额度、同 IP 频率和滥用保护不受前端控制，邮件仍可能延迟、误判或被限制 |
-| OAuth 回调 404 | GitHub 优先使用 Firebase 弹窗；降级回调使用 Firebase 官方 handler；应用启动时只清除遗留认证错误 query/hash | Firebase Authorized Domains、GitHub Callback URL 或生产域名配置错误时仍会拒绝授权，但界面会提供恢复提示 |
+| 登录平台配置异常 | 发布时主动检查两种 OAuth 授权地址与回调，玩家可在登录页重试 | 外部服务故障、授权取消或浏览器限制仍可能阻止登录 |
+| OAuth 回调 404 | 双平台优先使用 Firebase 弹窗，回调使用 Firebase 官方 handler，应用启动时清除遗留的认证错误参数 | Firebase Authorized Domains、GitHub Callback URL 或生产域名配置错误时仍会拒绝授权，但界面会提供恢复提示 |
 | 原始 `error` 或空白页 | 已知 Firebase、Worker 和 D1 错误统一映射为中英文提示；未知顶层故障只展示匿名故障编号 | 未知代码缺陷、浏览器扩展拦截或第三方服务整体故障仍可能中断当前操作 |
-| 登录失败 | 登录前检查前后端 Firebase 项目、D1 binding、必要 migration、主键、邮箱唯一索引和级联外键；Firebase 公钥下载包含响应体读取在内最多等待 3.5 秒，并对网络错误及有限的临时状态重试一次；会话初始化总计最多等待 10 秒，网络及 `429/502/503/504` 最多重试两次，`401` 只刷新 Token 一次 | 密码错误、邮箱未验证、授权取消、网络中断、Provider 未开启或真实生产配置缺失时仍会拒绝登录 |
+| 登录失败 | 登录前检查前后端 Firebase 项目、D1 binding、必要 migration、主键、邮箱唯一索引和级联外键；Firebase 公钥下载包含响应体读取在内最多等待 3.5 秒，并对网络错误及有限的临时状态重试一次；会话初始化总计最多等待 10 秒，网络及 `429/502/503/504` 最多重试两次，`401` 只刷新 Token 一次 | 凭据过期、账号冲突、授权取消、网络中断、Provider 未开启或真实生产配置缺失时仍会拒绝登录 |
 | 玩家操作未确认 | 档案与调查只发送意图，先持久化幂等回执，再由服务端计算并写入 D1；断线保留回执并自动重试，不显示虚假的本地奖励 | 浏览器禁用或清除本地存储、D1 长期不可用、额度耗尽、版本冲突或另一设备接管时，未确认操作不能视为成功；界面会显示待确认、只读或需要恢复 |
 
 `404limited` 不是 Firebase 或 Cloudflare 的标准错误名称。认证回调地址错误可能产生 404，限流通常产生 Firebase 限流错误、HTTP `429` 或 Cloudflare `1027`，排查时应分别处理。
@@ -517,13 +486,13 @@ tests/                      规则、档案、界面行为和安全测试
 1. 生产构建已注入真实的 `VITE_FIREBASE_API_KEY`、`VITE_FIREBASE_AUTH_DOMAIN`、`VITE_FIREBASE_PROJECT_ID` 和 `VITE_FIREBASE_APP_ID`。
 2. Worker 的 `FIREBASE_PROJECT_ID` 与前端 Firebase 项目完全一致。
 3. Firebase Authorized Domains 包含当前 Worker 生产域名。
-4. Firebase 验证与重置模板已配置中英文版本、可识别发件人和正确继续地址；若设置 `VITE_FIREBASE_EMAIL_SENDER`，它与实际发件地址一致。
-5. 已使用至少 Gmail、Outlook/Hotmail、QQ 邮箱和 163 邮箱完成验证与重置邮件的投递抽查。
+4. Firebase 仅启用 Google 和 GitHub，Google 已配置应用名和支持邮箱。确认仅有密码的旧玩家有账号恢复途径。
+5. 运行 `npm run auth:check` 确认两个提供商、前端域名和回调配置。
 6. 若启用 GitHub Pages，Actions variables 已提供四个必需的 `VITE_FIREBASE_*` 值，Pages 主机名已加入 Firebase Authorized Domains，Pages 来源已加入 Worker 的 `CORS_ALLOWED_ORIGINS`。
 7. Terminal Detective 专用 GitHub OAuth App 的 callback 指向 Firebase 官方 handler，Client Secret 只保存在 Firebase 控制台。
 8. Cloudflare Worker 的 `DB` binding 指向正确的生产 D1，并且目标迁移已经人工审核和应用；本权威版本 readiness 要求 `0005_run_library.sql`、必要主键、完整邮箱唯一索引、级联外键和多存档索引（旧的唯一未结算案件索引必须已移除）；本次本地验证不代表生产已应用该迁移。
 9. `/api/cloudflare/status` 与 `/api/auth/config` 在生产环境返回正常状态，页面源码中的 `td-build` 与本次发布 Git SHA 一致。
-10. 实际完成一次完整冒烟测试：注册 → 验证邮箱 → 登录 → 开始案件 → 产生进度 → 刷新 → 退出 → 重新登录，并确认货币、探员和案件进度均仍存在。
-11. 分别测试 GitHub 登录、错误密码、未验证邮箱、密码重置、网络中断和多设备接管。
+10. 在测试账号中分别用 Google 和 GitHub 登录，验证存档读取、刷新、退出和重新登录，确认数据归属正确。
+11. 测试弹窗取消、账号冲突、旧密码会话被拒绝、网络中断和多设备接管。
 
 只有真实生产域名上的完整登录和存档闭环通过后，才能确认线上配置正确。代码中的错误保护可以减少白屏、无限重试和静默丢档，但不能替代 Firebase、GitHub、Worker 和 D1 的生产配置与上线验证。

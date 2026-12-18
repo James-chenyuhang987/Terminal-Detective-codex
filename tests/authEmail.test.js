@@ -1,44 +1,13 @@
-import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  AUTH_EMAIL_LANGUAGE_KEY,
-  getAuthEmailLanguageCode,
-  prepareAuthEmail,
-  resolveAuthEmailSender,
-} from '../src/lib/authEmail.js';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
-function storage(value, throws = false) {
-  return {
-    getItem(key) {
-      assert.equal(key, AUTH_EMAIL_LANGUAGE_KEY);
-      if (throws) throw new Error('storage unavailable');
-      return value;
-    },
-  };
-}
-
-test('authentication email language follows the saved UI language', () => {
-  assert.equal(getAuthEmailLanguageCode(storage('en')), 'en');
-  assert.equal(getAuthEmailLanguageCode(storage('zh')), 'zh-CN');
-  assert.equal(getAuthEmailLanguageCode(storage(null)), 'zh-CN');
-  assert.equal(getAuthEmailLanguageCode(storage(null, true)), 'zh-CN');
-});
-
-test('authentication email preparation sets the Firebase language code', () => {
-  const auth = { languageCode: null };
-  prepareAuthEmail(auth, storage('en'));
-  assert.equal(auth.languageCode, 'en');
-  assert.doesNotThrow(() => prepareAuthEmail(null, storage('zh')));
-});
-
-test('authentication sender uses a valid configured address or Firebase default', () => {
-  assert.equal(
-    resolveAuthEmailSender(' detective@example.com ', 'terminal-detective'),
-    'detective@example.com',
-  );
-  assert.equal(
-    resolveAuthEmailSender('not-an-address', 'terminal-detective'),
-    'noreply@terminal-detective.firebaseapp.com',
-  );
-  assert.equal(resolveAuthEmailSender('', ''), '');
+test('the app exposes only the two OAuth sign-in actions, including for legacy sessions', () => {
+  const source = path => readFileSync(new URL('../src/' + path, import.meta.url), 'utf8');
+  const gate = source('components/AuthGate.jsx');
+  assert.match(gate, /auth\.loginWithGoogle/);
+  assert.match(gate, /auth\.loginWithGitHub/);
+  assert.doesNotMatch(gate, /<input|<form|verificationPending|验证邮件|等待邮箱|重置密码/);
+  assert.doesNotMatch(source('lib/AuthContext.jsx'), /EmailAuthProvider|WithEmailAndPassword|sendEmailVerification|sendPasswordResetEmail|updatePassword/);
+  assert.doesNotMatch(source('components/game/settings/SettingsDrawer.jsx'), /type="password"|addPassword|changePassword/);
 });
